@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="GASTOS PERSONALES/GASTOS PERSONALES.csproj" Id="29fcd955-5447-4d47-92d1-77cba140001d" />
+  <Project Path="GastosPersonales.CORE/GastosPersonales.CORE.csproj" Id="a0743fa5-2733-48a5-8ad7-c7c76ae65a74" />
+  <Project Path="GastosPersonales.DATA/GastosPersonales.DATA.csproj" Id="0f036f77-27e2-46cb-9927-70f68a37fad0" />
+  <Project Path="GastosPersonales.TESTS/GastosPersonales.TESTS.csproj" />
+</Solution>
