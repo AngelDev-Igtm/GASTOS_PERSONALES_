@@ -1,0 +1,245 @@
+# Diccionario de datos · esquema 2
+
+Fuente: [schema.sql](../database/schema.sql). Las columnas monetarias representan céntimos de PEN. «Sin definir» indica que no hay cláusula DEFAULT. Una INTEGER PRIMARY KEY obtiene su identificador de SQLite si se omite al insertar. Todas las tablas son STRICT. La columna «Admite NULL» expresa la nulabilidad del valor almacenado. Los ejemplos son sintéticos e ilustran campos individuales. El hash, el salt y las iteraciones de ejemplo sirven únicamente para describir el esquema.
+
+## Categoria
+
+| Columna | Tipo | Descripción | Admite NULL | Predeterminado | PK | FK | Restricciones de columna | Ejemplo sintético |
+|---|---|---|---|---|---|---|---|---|
+| `id_categoria` | INTEGER | Identificador de Categoria. | No | Sin definir | Sí | — | `PRIMARY KEY` | `1` |
+| `nombre` | TEXT | Nombre visible en el catálogo o la cuenta. | No | Sin definir | — | — | `NOT NULL COLLATE NOCASE CHECK (length(trim(nombre)) BETWEEN 1 AND 80)` | `Ejemplo local` |
+| `tipo` | TEXT | Clasificación de la entidad. | No | Sin definir | — | — | `NOT NULL CHECK (tipo IN ('INGRESO', 'GASTO'))` | `GASTO` |
+| `descripcion` | TEXT | Detalle descriptivo. | Sí | Sin definir | — | — | — | `Registro de ejemplo` |
+| `estado` | INTEGER | Estado de uso del registro. | No | 1 | — | — | `NOT NULL DEFAULT 1 CHECK (estado IN (0, 1))` | `1` |
+
+Restricciones de tabla:
+
+- `UNIQUE (nombre, tipo)`
+- `UNIQUE (id_categoria, tipo)`
+
+## Configuracion
+
+| Columna | Tipo | Descripción | Admite NULL | Predeterminado | PK | FK | Restricciones de columna | Ejemplo sintético |
+|---|---|---|---|---|---|---|---|---|
+| `clave` | TEXT | Nombre del parámetro local. | No | Sin definir | Sí | — | `PRIMARY KEY NOT NULL` | `moneda` |
+| `valor` | TEXT | Valor textual del parámetro. | No | Sin definir | — | — | `NOT NULL` | `PEN` |
+
+## Cuenta
+
+| Columna | Tipo | Descripción | Admite NULL | Predeterminado | PK | FK | Restricciones de columna | Ejemplo sintético |
+|---|---|---|---|---|---|---|---|---|
+| `id_cuenta` | INTEGER | Identificador de Cuenta. | No | Sin definir | Sí | — | `PRIMARY KEY` | `1` |
+| `id_usuario` | INTEGER | Referencia a Usuario.id_usuario. | No | Sin definir | — | Usuario.id_usuario | `NOT NULL` | `1` |
+| `nombre` | TEXT | Nombre visible en el catálogo o la cuenta. | No | Sin definir | — | — | `NOT NULL COLLATE NOCASE CHECK (length(trim(nombre)) BETWEEN 1 AND 80)` | `Ejemplo local` |
+| `tipo` | TEXT | Clasificación de la entidad. | No | Sin definir | — | — | `NOT NULL CHECK (tipo IN ('EFECTIVO', 'BANCARIA', 'BILLETERA'))` | `EFECTIVO` |
+| `saldo_inicial_centimos` | INTEGER | Saldo de apertura en céntimos. | No | 0 | — | — | `NOT NULL DEFAULT 0 CHECK (saldo_inicial_centimos >= 0)` | `10000` |
+| `fecha_apertura` | TEXT | Primer día admitido para operar con la cuenta. | No | Sin definir | — | — | `NOT NULL CHECK ( length(fecha_apertura) = 10 AND date(fecha_apertura, '+0 days') IS NOT NULL AND date(fecha_apertura, '+0 days') = fecha_apertura )` | `2026-01-01` |
+| `descripcion` | TEXT | Detalle descriptivo. | Sí | Sin definir | — | — | — | `Registro de ejemplo` |
+| `estado` | INTEGER | Estado de uso del registro. | No | 1 | — | — | `NOT NULL DEFAULT 1 CHECK (estado IN (0, 1))` | `1` |
+
+Restricciones de tabla:
+
+- `UNIQUE (id_usuario, nombre)`
+- `FOREIGN KEY (id_usuario) REFERENCES Usuario(id_usuario) ON DELETE RESTRICT`
+
+## MetodoPago
+
+| Columna | Tipo | Descripción | Admite NULL | Predeterminado | PK | FK | Restricciones de columna | Ejemplo sintético |
+|---|---|---|---|---|---|---|---|---|
+| `id_metodo` | INTEGER | Identificador de MetodoPago. | No | Sin definir | Sí | — | `PRIMARY KEY` | `1` |
+| `nombre` | TEXT | Nombre visible en el catálogo o la cuenta. | No | Sin definir | — | — | `NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(nombre)) BETWEEN 1 AND 80)` | `Ejemplo local` |
+| `descripcion` | TEXT | Detalle descriptivo. | Sí | Sin definir | — | — | — | `Registro de ejemplo` |
+| `estado` | INTEGER | Estado de uso del registro. | No | 1 | — | — | `NOT NULL DEFAULT 1 CHECK (estado IN (0, 1))` | `1` |
+
+## Movimiento
+
+| Columna | Tipo | Descripción | Admite NULL | Predeterminado | PK | FK | Restricciones de columna | Ejemplo sintético |
+|---|---|---|---|---|---|---|---|---|
+| `id_movimiento` | INTEGER | Identificador de Movimiento. | No | Sin definir | Sí | — | `PRIMARY KEY` | `1` |
+| `id_usuario` | INTEGER | Referencia a Usuario.id_usuario. | No | Sin definir | — | Usuario.id_usuario | `NOT NULL` | `1` |
+| `id_categoria` | INTEGER | Referencia a Categoria.id_categoria. | No | Sin definir | — | Categoria.id_categoria | `NOT NULL` | `1` |
+| `id_metodo` | INTEGER | Referencia a MetodoPago.id_metodo. | No | Sin definir | — | MetodoPago.id_metodo | `NOT NULL` | `1` |
+| `tipo` | TEXT | Clasificación de la entidad. | No | Sin definir | — | Categoria.tipo | `NOT NULL CHECK (tipo IN ('INGRESO', 'GASTO'))` | `GASTO` |
+| `monto_centimos` | INTEGER | Importe de la operación en céntimos. | No | Sin definir | — | — | `NOT NULL CHECK (monto_centimos > 0)` | `150` |
+| `fecha` | TEXT | Día de la operación. | No | Sin definir | — | — | `NOT NULL CHECK ( length(fecha) = 10 AND date(fecha, '+0 days') IS NOT NULL AND date(fecha, '+0 days') = fecha )` | `2026-01-03` |
+| `descripcion` | TEXT | Detalle descriptivo. | No | Sin definir | — | — | `NOT NULL CHECK (length(trim(descripcion)) BETWEEN 1 AND 250)` | `Registro de ejemplo` |
+| `fecha_registro` | TEXT | Instante de creación del movimiento. | No | CURRENT_TIMESTAMP | — | — | `NOT NULL DEFAULT CURRENT_TIMESTAMP` | `2026-01-03 12:00:00` |
+| `fecha_modificacion` | TEXT | Instante de la última edición declarado por la aplicación. | Sí | Sin definir | — | — | — | `NULL` |
+| `id_cuenta` | INTEGER | Referencia a Cuenta.id_cuenta. | Sí | Sin definir | — | Cuenta.id_cuenta | `REFERENCES Cuenta(id_cuenta) ON DELETE RESTRICT` | `1` |
+
+Restricciones de tabla:
+
+- `FOREIGN KEY (id_usuario) REFERENCES Usuario(id_usuario) ON DELETE RESTRICT`
+- `FOREIGN KEY (id_categoria, tipo) REFERENCES Categoria(id_categoria, tipo) ON DELETE RESTRICT`
+- `FOREIGN KEY (id_metodo) REFERENCES MetodoPago(id_metodo) ON DELETE RESTRICT`
+
+El DDL admite NULL en `id_cuenta`. Los triggers de alta y edición exigen una cuenta válida.
+
+## PagoPrestamo
+
+| Columna | Tipo | Descripción | Admite NULL | Predeterminado | PK | FK | Restricciones de columna | Ejemplo sintético |
+|---|---|---|---|---|---|---|---|---|
+| `id_pago_prestamo` | INTEGER | Identificador de PagoPrestamo. | No | Sin definir | Sí | — | `PRIMARY KEY` | `1` |
+| `id_prestamo` | INTEGER | Referencia a Prestamo.id_prestamo. | No | Sin definir | — | Prestamo.id_prestamo | `NOT NULL` | `1` |
+| `id_cuenta` | INTEGER | Referencia a Cuenta.id_cuenta. | No | Sin definir | — | Cuenta.id_cuenta | `NOT NULL` | `1` |
+| `id_metodo` | INTEGER | Referencia a MetodoPago.id_metodo. | No | Sin definir | — | MetodoPago.id_metodo | `NOT NULL` | `1` |
+| `fecha_pago` | TEXT | Día del abono. | No | Sin definir | — | — | `NOT NULL CHECK ( length(fecha_pago) = 10 AND date(fecha_pago, '+0 days') IS NOT NULL AND date(fecha_pago, '+0 days') = fecha_pago )` | `2026-01-03` |
+| `capital_pagado_centimos` | INTEGER | Parte del pago que amortiza capital. | No | 0 | — | — | `NOT NULL DEFAULT 0 CHECK (capital_pagado_centimos >= 0)` | `400` |
+| `interes_pagado_centimos` | INTEGER | Intereses satisfechos con el abono. | No | 0 | — | — | `NOT NULL DEFAULT 0 CHECK (interes_pagado_centimos >= 0)` | `30` |
+| `otros_costos_centimos` | INTEGER | Otros costos financieros en céntimos. | No | 0 | — | — | `NOT NULL DEFAULT 0 CHECK (otros_costos_centimos >= 0)` | `10` |
+| `observacion` | TEXT | Nota opcional del pago. | Sí | Sin definir | — | — | — | `Pago simulado` |
+
+Restricciones de tabla:
+
+- `CHECK ( capital_pagado_centimos + interes_pagado_centimos + otros_costos_centimos > 0 )`
+- `FOREIGN KEY (id_prestamo) REFERENCES Prestamo(id_prestamo) ON DELETE RESTRICT`
+- `FOREIGN KEY (id_cuenta) REFERENCES Cuenta(id_cuenta) ON DELETE RESTRICT`
+- `FOREIGN KEY (id_metodo) REFERENCES MetodoPago(id_metodo) ON DELETE RESTRICT`
+
+## PagoSuscripcion
+
+| Columna | Tipo | Descripción | Admite NULL | Predeterminado | PK | FK | Restricciones de columna | Ejemplo sintético |
+|---|---|---|---|---|---|---|---|---|
+| `id_pago_suscripcion` | INTEGER | Identificador de PagoSuscripcion. | No | Sin definir | Sí | — | `PRIMARY KEY` | `1` |
+| `id_suscripcion` | INTEGER | Referencia a Suscripcion.id_suscripcion. | No | Sin definir | — | Suscripcion.id_suscripcion | `NOT NULL` | `1` |
+| `id_movimiento` | INTEGER | Referencia a Movimiento.id_movimiento. | No | Sin definir | — | Movimiento.id_movimiento | `NOT NULL UNIQUE` | `1` |
+| `periodo` | TEXT | Mes de imputación con formato AAAA-MM. | No | Sin definir | — | — | `NOT NULL CHECK ( length(periodo) = 7 AND date(periodo \|\| '-01', '+0 days') IS NOT NULL AND strftime('%Y-%m', periodo \|\| '-01') = periodo )` | `2026-01` |
+| `observacion` | TEXT | Nota opcional del pago. | Sí | Sin definir | — | — | — | `Pago simulado` |
+
+Restricciones de tabla:
+
+- `UNIQUE (id_suscripcion, periodo)`
+- `FOREIGN KEY (id_suscripcion) REFERENCES Suscripcion(id_suscripcion) ON DELETE RESTRICT`
+- `FOREIGN KEY (id_movimiento) REFERENCES Movimiento(id_movimiento) ON DELETE RESTRICT`
+
+## Prestamo
+
+| Columna | Tipo | Descripción | Admite NULL | Predeterminado | PK | FK | Restricciones de columna | Ejemplo sintético |
+|---|---|---|---|---|---|---|---|---|
+| `id_prestamo` | INTEGER | Identificador de Prestamo. | No | Sin definir | Sí | — | `PRIMARY KEY` | `1` |
+| `id_usuario` | INTEGER | Referencia a Usuario.id_usuario. | No | Sin definir | — | Usuario.id_usuario | `NOT NULL` | `1` |
+| `id_cuenta` | INTEGER | Referencia a Cuenta.id_cuenta. | No | Sin definir | — | Cuenta.id_cuenta | `NOT NULL` | `1` |
+| `entidad` | TEXT | Entidad que concede el préstamo. | No | Sin definir | — | — | `NOT NULL CHECK (length(trim(entidad)) BETWEEN 1 AND 100)` | `Entidad ficticia` |
+| `capital_centimos` | INTEGER | Principal desembolsado en céntimos. | No | Sin definir | — | — | `NOT NULL CHECK (capital_centimos > 0)` | `1000` |
+| `interes_total_centimos` | INTEGER | Interés pactado en céntimos. | No | 0 | — | — | `NOT NULL DEFAULT 0 CHECK (interes_total_centimos >= 0)` | `100` |
+| `otros_costos_centimos` | INTEGER | Otros costos financieros en céntimos. | No | 0 | — | — | `NOT NULL DEFAULT 0 CHECK (otros_costos_centimos >= 0)` | `10` |
+| `fecha_desembolso` | TEXT | Día de recepción del capital. | No | Sin definir | — | — | `NOT NULL CHECK ( length(fecha_desembolso) = 10 AND date(fecha_desembolso, '+0 days') IS NOT NULL AND date(fecha_desembolso, '+0 days') = fecha_desembolso )` | `2026-01-02` |
+| `fecha_vencimiento` | TEXT | Último día pactado para el préstamo. | No | Sin definir | — | — | `CHECK ( fecha_vencimiento IS NULL OR ( length(fecha_vencimiento) = 10 AND date(fecha_vencimiento, '+0 days') IS NOT NULL AND date(fecha_vencimiento, '+0 days') = fecha_vencimiento AND fecha_vencimiento >= fecha_desembolso ) )` | `2026-06-02` |
+| `numero_cuotas` | INTEGER | Número pactado de cuotas. | No | 1 | — | — | `NOT NULL DEFAULT 1 CHECK (numero_cuotas > 0)` | `5` |
+| `descripcion` | TEXT | Detalle descriptivo. | Sí | Sin definir | — | — | — | `Registro de ejemplo` |
+
+Restricciones de tabla:
+
+- `FOREIGN KEY (id_usuario) REFERENCES Usuario(id_usuario) ON DELETE RESTRICT`
+- `FOREIGN KEY (id_cuenta) REFERENCES Cuenta(id_cuenta) ON DELETE RESTRICT`
+
+## Presupuesto
+
+| Columna | Tipo | Descripción | Admite NULL | Predeterminado | PK | FK | Restricciones de columna | Ejemplo sintético |
+|---|---|---|---|---|---|---|---|---|
+| `id_presupuesto` | INTEGER | Identificador de Presupuesto. | No | Sin definir | Sí | — | `PRIMARY KEY` | `1` |
+| `id_usuario` | INTEGER | Referencia a Usuario.id_usuario. | No | Sin definir | — | Usuario.id_usuario | `NOT NULL` | `1` |
+| `id_categoria` | INTEGER | Referencia a Categoria.id_categoria. | No | Sin definir | — | Categoria.id_categoria | `NOT NULL` | `1` |
+| `periodo` | TEXT | Mes de imputación con formato AAAA-MM. | No | Sin definir | — | — | `NOT NULL CHECK ( length(periodo) = 7 AND date(periodo \|\| '-01', '+0 days') IS NOT NULL AND strftime('%Y-%m', periodo \|\| '-01') = periodo )` | `2026-01` |
+| `limite_centimos` | INTEGER | Tope de gasto del período en céntimos. | No | Sin definir | — | — | `NOT NULL CHECK (limite_centimos > 0)` | `5432` |
+
+Restricciones de tabla:
+
+- `UNIQUE (id_usuario, id_categoria, periodo)`
+- `FOREIGN KEY (id_usuario) REFERENCES Usuario(id_usuario) ON DELETE RESTRICT`
+- `FOREIGN KEY (id_categoria) REFERENCES Categoria(id_categoria) ON DELETE RESTRICT`
+
+## Suscripcion
+
+| Columna | Tipo | Descripción | Admite NULL | Predeterminado | PK | FK | Restricciones de columna | Ejemplo sintético |
+|---|---|---|---|---|---|---|---|---|
+| `id_suscripcion` | INTEGER | Identificador de Suscripcion. | No | Sin definir | Sí | — | `PRIMARY KEY` | `1` |
+| `id_usuario` | INTEGER | Referencia a Usuario.id_usuario. | No | Sin definir | — | Usuario.id_usuario | `NOT NULL` | `1` |
+| `id_categoria` | INTEGER | Referencia a Categoria.id_categoria. | No | Sin definir | — | Categoria.id_categoria | `NOT NULL` | `1` |
+| `tipo` | TEXT | Clasificación de la entidad. | No | 'GASTO' | — | Categoria.tipo | `NOT NULL DEFAULT 'GASTO' CHECK (tipo = 'GASTO')` | `GASTO` |
+| `nombre` | TEXT | Nombre visible en el catálogo o la cuenta. | No | Sin definir | — | — | `NOT NULL COLLATE NOCASE CHECK (length(trim(nombre)) BETWEEN 1 AND 100)` | `Ejemplo local` |
+| `precio_centimos` | INTEGER | Precio vigente del servicio en céntimos. | Sí | Sin definir | — | — | `CHECK (precio_centimos > 0)` | `150` |
+| `frecuencia` | TEXT | Periodicidad del servicio. | No | Sin definir | — | — | `NOT NULL CHECK (frecuencia IN ( 'MENSUAL', 'TRIMESTRAL', 'ANUAL' ))` | `MENSUAL` |
+| `fecha_inicio` | TEXT | Día de inicio del servicio. | No | Sin definir | — | — | `CHECK ( fecha_inicio IS NULL OR ( length(fecha_inicio) = 10 AND date(fecha_inicio, '+0 days') IS NOT NULL AND date(fecha_inicio, '+0 days') = fecha_inicio ) )` | `2026-01-01` |
+| `proximo_vencimiento` | TEXT | Fecha prevista del siguiente cargo. | No | Sin definir | — | — | `CHECK ( proximo_vencimiento IS NULL OR ( length(proximo_vencimiento) = 10 AND date(proximo_vencimiento, '+0 days') IS NOT NULL AND date(proximo_vencimiento, '+0 days') = proximo_vencimiento ) )` | `2026-02-01` |
+| `descripcion` | TEXT | Detalle descriptivo. | Sí | Sin definir | — | — | — | `Registro de ejemplo` |
+| `estado` | TEXT | Estado de uso del registro. | No | 'ACTIVA' | — | — | `NOT NULL DEFAULT 'ACTIVA' CHECK (estado IN ( 'ACTIVA', 'PAUSADA', 'CANCELADA' ))` | `ACTIVA` |
+
+Restricciones de tabla:
+
+- `UNIQUE (id_usuario, nombre)`
+- `FOREIGN KEY (id_usuario) REFERENCES Usuario(id_usuario) ON DELETE RESTRICT`
+- `FOREIGN KEY (id_categoria, tipo) REFERENCES Categoria(id_categoria, tipo) ON DELETE RESTRICT`
+
+## Transferencia
+
+| Columna | Tipo | Descripción | Admite NULL | Predeterminado | PK | FK | Restricciones de columna | Ejemplo sintético |
+|---|---|---|---|---|---|---|---|---|
+| `id_transferencia` | INTEGER | Identificador de Transferencia. | No | Sin definir | Sí | — | `PRIMARY KEY` | `1` |
+| `id_cuenta_origen` | INTEGER | Referencia a Cuenta.id_cuenta. | No | Sin definir | — | Cuenta.id_cuenta | `NOT NULL` | `1` |
+| `id_cuenta_destino` | INTEGER | Referencia a Cuenta.id_cuenta. | No | Sin definir | — | Cuenta.id_cuenta | `NOT NULL` | `2` |
+| `monto_centimos` | INTEGER | Importe de la operación en céntimos. | No | Sin definir | — | — | `NOT NULL CHECK (monto_centimos > 0)` | `150` |
+| `fecha` | TEXT | Día de la operación. | No | Sin definir | — | — | `NOT NULL CHECK ( length(fecha) = 10 AND date(fecha, '+0 days') IS NOT NULL AND date(fecha, '+0 days') = fecha )` | `2026-01-03` |
+| `descripcion` | TEXT | Detalle descriptivo. | Sí | Sin definir | — | — | — | `Registro de ejemplo` |
+
+Restricciones de tabla:
+
+- `CHECK (id_cuenta_origen <> id_cuenta_destino)`
+- `FOREIGN KEY (id_cuenta_origen) REFERENCES Cuenta(id_cuenta) ON DELETE RESTRICT`
+- `FOREIGN KEY (id_cuenta_destino) REFERENCES Cuenta(id_cuenta) ON DELETE RESTRICT`
+
+## Usuario
+
+| Columna | Tipo | Descripción | Admite NULL | Predeterminado | PK | FK | Restricciones de columna | Ejemplo sintético |
+|---|---|---|---|---|---|---|---|---|
+| `id_usuario` | INTEGER | Identificador de Usuario. | No | Sin definir | Sí | — | `PRIMARY KEY CHECK (id_usuario = 1)` | `1` |
+| `nombre_usuario` | TEXT | Identificador de acceso local. | No | Sin definir | — | — | `NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(nombre_usuario)) BETWEEN 3 AND 50)` | `usuario_prueba` |
+| `password_hash` | TEXT | Derivado de contraseña codificado para almacenamiento. | No | Sin definir | — | — | `NOT NULL CHECK (length(password_hash) > 0)` | `derivado_ficticio` |
+| `password_salt` | TEXT | Salt codificado para verificar la contraseña. | No | Sin definir | — | — | `NOT NULL CHECK (length(password_salt) > 0)` | `salt_ficticio` |
+| `iteraciones` | INTEGER | Factor de trabajo asociado al derivado. | No | Sin definir | — | — | `NOT NULL CHECK (iteraciones > 0)` | `1000` |
+| `fecha_creacion` | TEXT | Instante de alta del usuario. | No | CURRENT_TIMESTAMP | — | — | `NOT NULL DEFAULT CURRENT_TIMESTAMP` | `2026-01-01 12:00:00` |
+| `estado` | INTEGER | Estado de uso del registro. | No | 1 | — | — | `NOT NULL DEFAULT 1 CHECK (estado IN (0, 1))` | `1` |
+
+## Índices explícitos
+
+| Nombre | Tabla y columnas en orden |
+|---|---|
+| IX_Movimiento_Categoria | `Movimiento(id_categoria, tipo)` |
+| IX_Movimiento_Cuenta | `Movimiento(id_cuenta, fecha)` |
+| IX_Movimiento_Metodo | `Movimiento(id_metodo)` |
+| IX_Movimiento_Usuario_Fecha | `Movimiento(id_usuario, fecha)` |
+| IX_PagoPrestamo_Cuenta | `PagoPrestamo(id_cuenta)` |
+| IX_PagoPrestamo_Prestamo | `PagoPrestamo(id_prestamo)` |
+| IX_Prestamo_Cuenta | `Prestamo(id_cuenta)` |
+| IX_Presupuesto_Periodo | `Presupuesto(periodo)` |
+| IX_Transferencia_Destino | `Transferencia(id_cuenta_destino, fecha)` |
+| IX_Transferencia_Origen | `Transferencia(id_cuenta_origen, fecha)` |
+
+## Triggers permanentes
+
+| Nombre | Validación |
+|---|---|
+| TR_Categoria_Tipo | Bloquea el cambio de tipo de categoría. |
+| TR_Cuenta_Identidad | Inmoviliza titular, apertura y saldo inicial al existir operaciones. |
+| TR_Movimiento_Cuenta_Insert | Exige cuenta del titular abierta en la fecha. |
+| TR_Movimiento_Cuenta_Update | Exige cuenta del titular abierta en la fecha. |
+| TR_Movimiento_PagoSuscripcion | Protege la compatibilidad del movimiento con una suscripción vinculada. |
+| TR_PagoPrestamo_Insert | Comprueba titular, cronología y totales acumulados por cada componente del pago. |
+| TR_PagoPrestamo_Update | Comprueba titular, cronología y totales acumulados por cada componente del pago. |
+| TR_PagoSuscripcion_Insert | Exige un gasto del mismo usuario y categoría que la suscripción. |
+| TR_PagoSuscripcion_Update | Exige un gasto del mismo usuario y categoría que la suscripción. |
+| TR_Prestamo_Historial | Conserva titular, cuenta, desembolso y condiciones monetarias tras el primer pago. |
+| TR_Prestamo_Insert | Comprueba titular y apertura de la cuenta al desembolsar. |
+| TR_Prestamo_Update | Comprueba titular y apertura de la cuenta al desembolsar. |
+| TR_Presupuesto_Insert | Exige categoría de gasto. |
+| TR_Presupuesto_Update | Exige categoría de gasto. |
+| TR_Suscripcion_Historial | Protege titular y categoría al existir historial. |
+| TR_Transferencia_Insert | Comprueba titular común y apertura de ambas cuentas. |
+| TR_Transferencia_Update | Comprueba titular común y apertura de ambas cuentas. |
+
+## Vistas
+
+- `VW_DeudaPendiente` — Capital, intereses, costos y total pendientes por préstamo.
+- `VW_FlujoIngresosGastos` — Movimientos más intereses y costos pagados. Excluye el capital y los traspasos propios.
+- `VW_PagosSuscripcion` — Período, fecha e importe del movimiento asociado al pago.
+- `VW_SaldoCuenta` — Saldo inicial más movimientos, traspasos netos y desembolsos, menos pagos de préstamos.

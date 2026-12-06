@@ -361,3 +361,23 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Bases de datos personales SQLite
+*.db
+*.sqlite
+*.sqlite3
+*-wal
+*-shm
+*-journal
+
+# Proyectos locales DB Browser
+*.sqbpro
+
+# Copias de seguridad
+[Bb]ackups/
+*.bak
+
+# Configuraciones privadas
+.env
+.env.local
+appsettings.Local.json
