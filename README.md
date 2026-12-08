@@ -4,7 +4,7 @@ Aplicación de escritorio en desarrollo para gestionar finanzas personales en so
 
 ## Estado del proyecto
 
-El día 1 entrega una solución compilable, un formulario inicial y un modelo SQLite probado con información sintética. El esquema permite representar presupuestos, suscripciones y préstamos. La autenticación, el registro de operaciones desde la interfaz, el panel de saldos y los reportes corresponden a etapas posteriores.
+El día 2 incorpora instalación local de SQLite, registro de un único titular, inicio de sesión y una pantalla principal protegida. Los módulos financieros aparecen como áreas pendientes.
 
 ## Objetivos y características previstas
 
@@ -18,7 +18,7 @@ El día 1 entrega una solución compilable, un formulario inicial y un modelo SQ
 | Ruta | Contenido |
 |---|---|
 | GASTOS PERSONALES/ | Presentación Windows Forms; referencia CORE y DATA |
-| GastosPersonales.CORE/ | Modelos, validaciones y contratos previstos |
+| GastosPersonales.CORE/ | Autenticación, sesión, validaciones y contratos |
 | GastosPersonales.DATA/ | Acceso a SQLite; referencia CORE |
 | GastosPersonales.TESTS/ | MSTest: casos unitarios, integración y auxiliares |
 | database/ | schema.sql, migration_001_to_002.sql, seed.sql, verify.sql y versions/schema_v1.sql |
@@ -29,24 +29,26 @@ El día 1 entrega una solución compilable, un formulario inicial y un modelo SQ
 
 Requiere Windows, MSBuild con soporte SLNX, herramientas de escritorio .NET, targeting pack .NET Framework 4.8 y un SDK .NET con VSTest. La restauración necesita acceso a los paquetes declarados o a una caché que los contenga. El proyecto especifica Visual Studio 2022; para SLNX se propone 17.14. El cierre se ejecutó con Community 2026 18.11.0, MSBuild 18.11 y SDK .NET 11.0.100. Los cuatro proyectos apuntan a .NET Framework 4.8. TESTS utiliza C# 7.3 y MSTest 4.0.2.
 
-Desde una **Developer PowerShell for Visual Studio**, situada en la raíz del repositorio:
+Desde una Developer PowerShell de Visual Studio en la raíz, con los paquetes declarados restaurados, ejecuta cada arquitectura por separado. El ejemplo usa x64. Para x86 cambia el valor de `$arquitectura`. La prueba de navegación carga el ejecutable de diagnóstico generado en el segundo paso.
 
 ```powershell
-msbuild "GASTOS PERSONALES.slnx" -restore -p:RestorePackagesConfig=true -t:Rebuild -p:Configuration=Debug
-dotnet test GastosPersonales.TESTS/GastosPersonales.TESTS.csproj --no-build --no-restore -c Debug --logger "trx;LogFileName=etapa-tecnica-x64.trx" --results-directory TestResults -- RunConfiguration.TargetPlatform=x64
-dotnet test GastosPersonales.TESTS/GastosPersonales.TESTS.csproj --no-build --no-restore -c Debug --logger "trx;LogFileName=etapa-tecnica-x86.trx" --results-directory TestResults -- RunConfiguration.TargetPlatform=x86
+$arquitectura = 'x64'
+$configuracion = 'Debug'
+msbuild 'GASTOS PERSONALES.slnx' /t:Rebuild "/p:PlatformTarget=$arquitectura" "/p:Configuration=$configuracion"
+msbuild 'GASTOS PERSONALES/GASTOS PERSONALES.csproj' "/p:Configuration=$configuracion" "/p:PlatformTarget=$arquitectura" "/p:OutputPath=bin/Diagnostico/$arquitectura/"
+dotnet test GastosPersonales.TESTS/GastosPersonales.TESTS.csproj --no-build --no-restore -c $configuracion --logger "trx;LogFileName=verificacion-local-$configuracion-$arquitectura.trx" --results-directory TestResults -- RunConfiguration.TargetPlatform=$arquitectura
 ```
 
-La compilación restaura System.Data.SQLite.Core 1.0.119.0 para DATA y utiliza ese paquete para desplegar el proveedor en TESTS. Las pruebas crean sus propias bases en memoria y detectaron el motor SQLite 3.46.1. El ejecutable de presentación se genera en `GASTOS PERSONALES/bin/Debug/`.
+La compilación utiliza System.Data.SQLite.Core 1.0.119.0 ya restaurado para DATA y despliega el proveedor en TESTS y en presentación. Las pruebas crean sus propias bases en memoria y detectaron el motor SQLite 3.46.1. El ejecutable de presentación se genera en `GASTOS PERSONALES/bin/Debug/`.
 
 ## Verificación y cronograma
 
-Los TRX de la etapa técnica registran 17 pruebas aprobadas en x64 y las mismas 17 en x86, sin fallos ni omisiones. La carga de SQLite está probada desde TESTS. La conexión desde WinForms, la autenticación y la compilación directa desde Visual Studio 2022 quedan pendientes.
+El día 1 verificó 17 casos por arquitectura. El cierre del día 2 conserva la batería anterior de 76 casos y añade pruebas de navegación y seguridad. Los resultados por configuración se detallan en el informe de cierre.
 
 | Día | Trabajo previsto | Estado |
 |---|---|---|
 | 1 | Análisis, diseño, configuración y base de datos | Implementado y probado en el entorno de cierre |
-| 2 | Conexión SQLite desde la aplicación y autenticación | Planificado |
+| 2 | Conexión SQLite desde la aplicación y autenticación | Implementado |
 | 3 | Gestión de cuentas y movimientos desde la interfaz | Planificado |
 | 4 | Panel de saldos, suscripciones, créditos y reportes según avance | Planificado |
 | 5 | Ampliación de pruebas, documentación y publicación | Planificado |
@@ -60,6 +62,8 @@ Los TRX de la etapa técnica registran 17 pruebas aprobadas en x64 y las mismas 
 - [Base de datos](docs/05-BaseDeDatos.md)
 - [Diccionario de datos](docs/06-DiccionarioDeDatos.md)
 - [Pruebas y resultados](docs/07-Pruebas.md)
+- [Guía de acceso](docs/08-GuiaDeAcceso.md)
+- [Cierre técnico del día 2](docs/09-CierreDia2.md)
 - [Historial de cambios](CHANGELOG.md)
 
 **Autor:** Angel Eloy Marin Diaz.

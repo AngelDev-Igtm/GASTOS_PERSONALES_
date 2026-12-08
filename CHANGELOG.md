@@ -1,6 +1,12 @@
-# Historial de cambios
+﻿# Historial de cambios
 
 ## Unreleased
+
+### Día 2 · Acceso local
+
+- Inicialización automática de SQLite, alta del único titular, inicio y cierre de sesión desde Windows Forms.
+- Navegación con un contexto de aplicación, PBKDF2-HMAC-SHA256 y pantalla principal protegida con áreas financieras pendientes.
+- Pruebas STA del recorrido con SQLite temporal, reapertura y rechazo del acceso sin sesión. [Informe de cierre](docs/09-CierreDia2.md)
 
 ### Incorporado
 
@@ -18,4 +24,4 @@
 ### Documentado
 
 - Alcance, requerimientos, reglas, arquitectura, modelo relacional y diccionario de datos con ejemplos sintéticos.
-- Casos ejecutados, relación con los 20 criterios de aceptación y comandos reproducibles de compilación y pruebas en el README. La carga desde WinForms y la compilación directa en Visual Studio 2022 quedan pendientes.
+- Casos ejecutados, relación con los 20 criterios de aceptación y comandos reproducibles de compilación y pruebas en el README. Al cierre del día 1 quedaban pendientes la carga desde WinForms y la compilación directa en Visual Studio 2022.

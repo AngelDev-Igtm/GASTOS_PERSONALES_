@@ -1,8 +1,8 @@
-# Pruebas del cierre del día 1
+# Pruebas de los días 1 y 2
 
-MSBuild 18.11 compiló Debug para .NET Framework 4.8 con Visual Studio Community 2026 18.11.0. Se usaron el SDK .NET 11.0.100 para invocar VSTest, MSTest 4.0.2 y System.Data.SQLite.Core 1.0.119.0. El proveedor cargó SQLite.Interop.dll y devolvió SQLite 3.46.1 tanto en proceso x64 como en x86.
+En el día 1, MSBuild 18.11 compiló Debug para .NET Framework 4.8 con Visual Studio Community 2026 18.11.0. Se usaron el SDK .NET 11.0.100 para invocar VSTest, MSTest 4.0.2 y System.Data.SQLite.Core 1.0.119.0. El proveedor cargó SQLite.Interop.dll y devolvió SQLite 3.46.1 tanto en proceso x64 como en x86.
 
-Cada caso de integración abre su propia conexión en memoria con pooling desactivado, habilita FK y libera los recursos. Los scripts completos se envían al proveedor respetando sus transacciones y triggers. La comparación de catálogo ordena los objetos y compara tokens DDL conservando literales, restricciones y orden. Los índices automáticos se reflejan a través de las restricciones que los generan. La prueba unitaria comprueba ese comparador.
+En aquella etapa, cada caso de integración abre su propia conexión en memoria con pooling desactivado, habilita FK y libera los recursos. Los scripts completos se envían al proveedor respetando sus transacciones y triggers. La comparación de catálogo ordena los objetos y compara tokens DDL conservando literales, restricciones y orden. Los índices automáticos se reflejan a través de las restricciones que los generan. La prueba unitaria comprueba ese comparador.
 
 ## Configuración y organización
 
@@ -70,4 +70,9 @@ El primer ensayo histórico de 16 casos detectó la ausencia de SQLite.Interop.d
 
 ## Limitaciones y pruebas pendientes
 
-Se verificó el proveedor desde TESTS. Quedan pendientes la apertura desde WinForms, la compilación directa desde Visual Studio 2022, la autenticación, la recuperación de un respaldo y los flujos de interfaz. FIN-01 requiere decidir cómo rectificar un pago histórico antes de definir su prueba de aceptación.
+El acceso local y el diagnóstico del ejecutable forman parte de la batería del día 2. La recuperación operativa de un respaldo, la validación en Visual Studio 2022 y la rectificación de pagos históricos (FIN-01) siguen pendientes.
+
+
+## Verificación del día 2
+
+La batería conserva los 76 casos locales de infraestructura y autenticación. `NavegacionTests` ejecuta un bucle WinForms en STA con un directorio exclusivo de `EntornoSQLite`. Interactúa con los controles reales, el repositorio y el hasher. Reabre el contexto con la misma base sintética después del cierre. Comprueba además el acceso directo denegado, los nombres Unicode y las fechas incompatibles. Los detalles de ejecución y la matriz de compilación están en el [informe de cierre](09-CierreDia2.md).

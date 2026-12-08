@@ -1,4 +1,4 @@
-# Reglas de negocio
+﻿# Reglas de negocio
 
 | ID | Regla y motivo | Validación en SQLite | Trabajo en C# |
 |---|---|---|---|
@@ -14,8 +14,8 @@
 | RN-010 | Los saldos se derivan de operaciones | Vista combina saldo inicial, movimientos, transferencias y préstamos; la apertura queda protegida tras operar | Consultar la vista |
 | RN-011 | Los pagos deben preservar historia | Se lee el importe del movimiento y se protegen ciertas identidades; el precio vigente puede cambiar | Acordar rectificación trazable del importe o fecha del movimiento vinculado (FIN-01) |
 | RN-012 | Un fallo no debe dividir una operación relacionada | Scripts con transacciones; FK por conexión | Transacción compartida por las escrituras de cada operación |
-| RN-013 | Proteger las credenciales locales | Usuario exige hash y salt de texto no vacíos e iteraciones positivas. El esquema solo valida estos campos | Generar salt aleatorio, derivar y verificar mediante PBKDF2; la autenticación está planificada |
-| RN-014 | Aislar datos privados y entradas del usuario | Las FK exigen activación por conexión; el esquema admite parámetros para los valores de las operaciones | Las pruebas usan parámetros y bases sintéticas. La capa de acceso productiva deberá parametrizar consultas y proteger respaldos y registros |
+| RN-013 | Proteger las credenciales locales | Usuario exige hash y salt de texto no vacíos e iteraciones positivas. El esquema solo valida estos campos | PasswordHasher genera salt de 16 bytes y deriva 32 bytes con PBKDF2-HMAC-SHA256 y 600 000 iteraciones |
+| RN-014 | Aislar datos privados y entradas del usuario | Las FK exigen activación por conexión; el esquema admite parámetros para los valores de las operaciones | UsuarioRepository usa parámetros. Las pruebas usan bases sintéticas. Los permisos de Windows protegen los archivos de datos y respaldo |
 
 ## Lectura financiera de una operación
 

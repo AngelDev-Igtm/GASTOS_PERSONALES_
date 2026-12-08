@@ -1,4 +1,4 @@
-# Base de datos
+﻿# Base de datos
 
 SQLite conserva las operaciones de un único usuario en una base local. La conexión activa las claves foráneas antes de abrir la transacción. El esquema 2 contiene 12 tablas STRICT, 10 índices explícitos, 17 triggers y 4 vistas. Las restricciones UNIQUE también pueden generar índices internos.
 
@@ -44,7 +44,7 @@ Configuracion es un catálogo independiente. Cada relación parte del padre haci
 | Presupuesto | Límite por titular, categoría y mes. | id_presupuesto | id_usuario → Usuario(id_usuario)<br>id_categoria → Categoria(id_categoria) |
 | Suscripcion | Servicio periódico con frecuencia, precio vigente y estado. | id_suscripcion | id_usuario → Usuario(id_usuario)<br>id_categoria, tipo → Categoria(id_categoria, tipo) |
 | Transferencia | Traspaso entre cuentas propias con origen y destino distintos. | id_transferencia | id_cuenta_origen → Cuenta(id_cuenta)<br>id_cuenta_destino → Cuenta(id_cuenta) |
-| Usuario | Titular único y campos previstos para verificar credenciales. | id_usuario | — |
+| Usuario | Titular único y campos utilizados para verificar credenciales. | id_usuario | — |
 
 ## Decisiones de integridad
 
@@ -55,7 +55,7 @@ Los importes se guardan en céntimos enteros para sumar y comparar sin redondeos
 - Base nueva: ejecutar schema.sql una vez y seed.sql para cargar los catálogos. verify.sql permite inspeccionar el resultado.
 - Base v1: la migración comprueba versión, FK y ausencia de movimientos, y revierte ante una precondición incumplida. Ejecutarla una sola vez, sin envolver el script en otra transacción; el ejecutor debe interrumpirse ante el primer error. No ejecutar schema.sql sobre una base de procedencia desconocida.
 - La referencia de pruebas en versions/schema_v1.sql se reconstruyó en el repositorio. El desarrollador informó de un contraste externo de los 13 objetos históricos.
-- Respaldo previsto antes de cualquier migración real: obtener una copia consistente mediante la API de backup de SQLite o tras cierre limpio de todas las conexiones. Conservarla fuera de Git, restringir acceso y comprobar que puede restaurarse en un destino separado. Esta operación aún requiere implementación y validación.
+- El inicializador usa la API de backup de SQLite antes de migrar una V1 admisible, verifica la copia y comunica los fallos. La recuperación operativa de un respaldo sigue pendiente de ensayo controlado.
 - Riesgos: verify.sql puede mostrar información financiera. La edición del movimiento que respalda un pago puede variar su importe histórico. La compatibilidad de migración con v1 que ya tenga movimientos requiere una política de asignación a cuentas.
 
 ## Normalización y cardinalidades
@@ -112,3 +112,6 @@ En el diagrama, cada hijo tiene un padre en cada relación indicada y un padre p
 ## Recuperación prevista
 
 Ante un fallo, detener las escrituras y conservar la base afectada para diagnóstico local. Restaurar el respaldo consistente en un destino separado, habilitar FK en la conexión de revisión y verificar versión, catálogo, integridad estructural e integridad referencial. Comprobar saldos de control antes de decidir la sustitución. El día 1 no incluye un simulacro de recuperación ni copias de datos personales.
+
+
+El arranque ordinario usa `%LOCALAPPDATA%/GastosPersonales/Data/GastosPersonales.db`. Las pruebas inyectan rutas temporales independientes; el diagnóstico usa su propio directorio sintético. Al reabrir una V2 válida se conserva su contenido.

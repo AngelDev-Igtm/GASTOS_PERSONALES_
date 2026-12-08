@@ -1,4 +1,4 @@
-# Análisis del proyecto
+﻿# Análisis del proyecto
 
 ## Introducción
 
@@ -25,7 +25,7 @@ Solución de cuatro proyectos, formulario inicial, esquema relacional, catálogo
 
 ## Limitaciones
 
-Uso individual y local en Windows, con PEN como moneda prevista. La interfaz operativa, la autenticación, la conexión productiva y los reportes siguen pendientes. Las pruebas actuales verifican el modelo y el proveedor en el proceso de pruebas.
+Uso individual y local en Windows, con PEN como moneda prevista. El titular ya puede registrarse, entrar y salir. Los movimientos, cálculos y reportes desde presentación siguen pendientes.
 
 ## Perfil del usuario
 
@@ -33,14 +33,14 @@ Una persona que administra sus propias cuentas en Windows y necesita conciliar o
 
 ## Viabilidad técnica y tecnologías
 
-La solución WinForms y las bibliotecas C# compilaron para .NET Framework 4.8 con MSBuild 18.11. System.Data.SQLite.Core 1.0.119.0 permite ejecutar el modelo local sin administrar un servidor. En TESTS, MSTest 4.0.2 verificó SQLite 3.46.1 con 17 casos por arquitectura. Esta evidencia valida la base técnica para continuar: falta abrir una conexión desde WinForms y confirmar directamente la compilación en Visual Studio 2022. [Resultados y alcance](07-Pruebas.md)
+La solución WinForms y las bibliotecas C# compilaron para .NET Framework 4.8 con MSBuild 18.11. System.Data.SQLite.Core 1.0.119.0 permite ejecutar el modelo local sin administrar un servidor. En TESTS, MSTest 4.0.2 verificó SQLite 3.46.1 con 17 casos por arquitectura. El día 2 amplía la evidencia al ejecutable WinForms y al recorrido de sesión con SQLite temporal. [Resultados y alcance](07-Pruebas.md)
 
 ## Cronograma
 
 | Día | Trabajo previsto | Estado |
 |---|---|---|
 | 1 | Análisis, diseño, configuración y base de datos | Implementado y probado en el entorno de cierre |
-| 2 | Conexión SQLite desde la aplicación y autenticación | Planificado |
+| 2 | Conexión SQLite desde la aplicación y autenticación | Implementado |
 | 3 | Gestión de cuentas y movimientos desde la interfaz | Planificado |
 | 4 | Panel de saldos, suscripciones, créditos y reportes según avance | Planificado |
 | 5 | Ampliación de pruebas, documentación y publicación | Planificado |

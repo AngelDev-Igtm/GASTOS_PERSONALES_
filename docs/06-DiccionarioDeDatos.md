@@ -1,4 +1,4 @@
-# Diccionario de datos · esquema 2
+﻿# Diccionario de datos · esquema 2
 
 Fuente: [schema.sql](../database/schema.sql). Las columnas monetarias representan céntimos de PEN. «Sin definir» indica que no hay cláusula DEFAULT. Una INTEGER PRIMARY KEY obtiene su identificador de SQLite si se omite al insertar. Todas las tablas son STRICT. La columna «Admite NULL» expresa la nulabilidad del valor almacenado. Los ejemplos son sintéticos e ilustran campos individuales. El hash, el salt y las iteraciones de ejemplo sirven únicamente para describir el esquema.
 
@@ -189,6 +189,8 @@ Restricciones de tabla:
 - `FOREIGN KEY (id_cuenta_destino) REFERENCES Cuenta(id_cuenta) ON DELETE RESTRICT`
 
 ## Usuario
+
+En el alta real el derivado de 32 bytes y el salt de 16 bytes se representan en Base64 canónico de 44 y 24 caracteres. Las pruebas de esquema pueden usar valores sintéticos que no constituyen credenciales de acceso. DATA lee las iteraciones como entero de 64 bits antes de convertir y valida la fecha UTC en formato `yyyy-MM-dd HH:mm:ss`. CORE admite de 600 000 a 2 000 000 de iteraciones, y crea credenciales con 600 000. No se presupone una política histórica de menor coste.
 
 | Columna | Tipo | Descripción | Admite NULL | Predeterminado | PK | FK | Restricciones de columna | Ejemplo sintético |
 |---|---|---|---|---|---|---|---|---|

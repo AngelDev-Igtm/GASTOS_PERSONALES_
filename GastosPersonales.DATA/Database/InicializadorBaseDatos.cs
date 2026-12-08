@@ -1,0 +1,271 @@
+using System;
+using System.Collections.Generic;
+using System.Data.SQLite;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.RegularExpressions;
+
+[assembly: InternalsVisibleTo("GastosPersonales.TESTS")]
+
+namespace GastosPersonales.DATA.Database
+{
+    public sealed class InicializadorBaseDatos
+    {
+        private readonly ConexionSQLite fabrica;
+        // Puntos de observación internos para reproducir fallos y carreras en pruebas.
+        private readonly Action<string> etapa;
+        public InicializadorBaseDatos(ConexionSQLite fabrica) : this(fabrica, null) { }
+
+        internal InicializadorBaseDatos(ConexionSQLite fabrica, Action<string> etapa)
+        {
+            this.fabrica = fabrica ?? throw new ArgumentNullException(nameof(fabrica));
+            this.etapa = etapa;
+        }
+
+        // Devuelve la ruta del respaldo únicamente cuando hubo migración.
+        public string Inicializar()
+        {
+            string ruta = fabrica.Ruta;
+            string directorio = Path.GetDirectoryName(ruta);
+            Directory.CreateDirectory(directorio);
+            using (new FileStream(ruta + ".init.lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+            {
+                if (!Existe(ruta))
+                {
+                    foreach (string sufijo in new[] { "-journal", "-wal", "-shm" })
+                        if (Existe(ruta + sufijo))
+                            throw new InvalidDataException("La base ausente tiene archivos auxiliares.");
+                    PublicarTemporal(directorio, ruta, Instalar);
+                    return null;
+                }
+
+                if (new FileInfo(ruta).Length == 0)
+                    throw new InvalidDataException("El archivo de base de datos está vacío.");
+
+                using (var db = ConexionSQLite.Conectar(ruta, true))
+                {
+                    Ejecutar(db, "BEGIN");
+                    long version = Numero(db, "PRAGMA user_version");
+                    if (version != 1 && version != 2)
+                        throw new InvalidDataException("Versión de esquema no admitida: " + version);
+                    Verificar(db, (int)version);
+                    if (version == 1)
+                        Precondiciones(db);
+                    Ejecutar(db, "COMMIT");
+                    if (version == 2)
+                        return null;
+                }
+
+                return Migrar();
+            }
+        }
+
+        private static bool Existe(string ruta)
+        {
+            try
+            {
+                if ((File.GetAttributes(ruta) & FileAttributes.Directory) != 0)
+                    throw new IOException("Se esperaba un archivo y se encontró un directorio.");
+                return true;
+            }
+            catch (FileNotFoundException) { return false; }
+        }
+
+        private void Instalar(string temporal)
+        {
+            using (var db = ConexionSQLite.Conectar(temporal, false))
+            {
+                ExigirTexto(db, "PRAGMA journal_mode=DELETE", "delete");
+                Script(db, "schema");
+                etapa?.Invoke("esquema creado");
+                Script(db, "seed");
+                etapa?.Invoke("semilla aplicada");
+                Verificar(db, 2);
+                VerificarSemilla(db);
+            }
+            etapa?.Invoke("instalación verificada");
+        }
+
+        private static void Precondiciones(SQLiteConnection db)
+        {
+            ExigirTexto(db, "PRAGMA journal_mode", "delete",
+                "La migración solo admite journal_mode=DELETE.");
+            if (Numero(db, "SELECT EXISTS(SELECT 1 FROM Movimiento)") != 0)
+                throw new InvalidDataException("La migración requiere una V1 sin movimientos.");
+        }
+
+        private string Migrar()
+        {
+            string respaldo = null;
+            try
+            {
+                using (var db = fabrica.Abrir())
+                {
+                    ExigirTexto(db, "PRAGMA journal_mode", "delete", "La migración requiere journal_mode=DELETE.");
+                    ExigirTexto(db, "PRAGMA locking_mode=EXCLUSIVE", "exclusive");
+                    Ejecutar(db, "BEGIN EXCLUSIVE");
+                    Ejecutar(db, "COMMIT");
+                    // En DELETE el modo EXCLUSIVE conserva el bloqueo al terminar
+                    // esta transacción. El script puede abrir su propia transacción.
+                    Verificar(db, 1);
+                    Precondiciones(db);
+                    etapa?.Invoke("origen exclusivo");
+                    Directory.CreateDirectory(fabrica.DirectorioRespaldos);
+                    string nombre = "GastosPersonales-v1-" + Guid.NewGuid().ToString("N") + ".db";
+                    string destino = Path.Combine(fabrica.DirectorioRespaldos, nombre);
+                    PublicarTemporal(fabrica.DirectorioRespaldos, destino, temporal => Respaldar(db, temporal));
+                    respaldo = destino;
+                    Script(db, "migration_001_to_002");
+                    etapa?.Invoke("migración aplicada");
+                    Verificar(db, 2);
+                }
+                return respaldo;
+            }
+            catch (Exception error) when (respaldo != null)
+            {
+                throw new InvalidOperationException("La verificación o migración falló. Respaldo V1: " + respaldo, error);
+            }
+        }
+
+        private static void Respaldar(SQLiteConnection origen, string temporal)
+        {
+            using (var copia = ConexionSQLite.Conectar(temporal, false))
+            {
+                var reloj = Stopwatch.StartNew();
+                origen.BackupDatabase(copia, "main", "main", 128,
+                    (src, sn, dst, dn, pages, remaining, total, retry) =>
+                    {
+                        if (retry && reloj.Elapsed > TimeSpan.FromSeconds(30))
+                            throw new IOException("Tiempo de espera agotado durante el respaldo.");
+                        return true;
+                    }, 50);
+                ExigirTexto(copia, "PRAGMA journal_mode=DELETE", "delete");
+            }
+            using (var lectura = ConexionSQLite.Conectar(temporal, true))
+            {
+                Verificar(lectura, 1);
+                Precondiciones(lectura);
+            }
+        }
+
+        private static void PublicarTemporal(string directorio, string destino, Action<string> preparar)
+        {
+            string temporal = Path.Combine(directorio, ".gp-" + Guid.NewGuid().ToString("N") + ".tmp");
+            using (new FileStream(temporal, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { }
+            try
+            {
+                preparar(temporal);
+                File.Move(temporal, destino);
+            }
+            catch (Exception original)
+            {
+                try { File.Delete(temporal); }
+                catch (Exception limpieza) { original.Data["ErrorLimpiezaTemporal"] = limpieza; }
+                throw;
+            }
+        }
+
+        private static void VerificarSemilla(SQLiteConnection db)
+        {
+            using (var referencia = ConexionSQLite.Conectar(":memory:", false))
+            {
+                Script(referencia, "schema");
+                Script(referencia, "seed");
+                CompararFilas(db, referencia, "SELECT json_array(id_categoria,nombre,tipo,descripcion,estado) FROM Categoria ORDER BY id_categoria", 26);
+                CompararFilas(db, referencia, "SELECT json_array(id_metodo,nombre,descripcion,estado) FROM MetodoPago ORDER BY id_metodo", 5);
+                CompararFilas(db, referencia, "SELECT json_array(clave,valor) FROM Configuracion ORDER BY clave", 4);
+            }
+        }
+
+        private static void CompararFilas(SQLiteConnection db, SQLiteConnection referencia, string sql, int cantidad)
+        {
+            var esperadas = Textos(referencia, sql);
+            if (esperadas.Count != cantidad || !esperadas.SequenceEqual(Textos(db, sql), StringComparer.Ordinal))
+                throw new InvalidDataException("El contenido de los catálogos iniciales es incorrecto.");
+        }
+
+        private static void Verificar(SQLiteConnection db, int version)
+        {
+            if (Numero(db, "PRAGMA user_version") != version)
+                throw new InvalidDataException("Versión de esquema inesperada.");
+            using (var referencia = ConexionSQLite.Conectar(":memory:", false))
+            {
+                Script(referencia, version == 1 ? "schema_v1" : "schema");
+                if (!Catalogo(db).SequenceEqual(Catalogo(referencia), StringComparer.Ordinal))
+                    throw new InvalidDataException("Las definiciones del catálogo son incompatibles.");
+            }
+            ExigirTexto(db, "PRAGMA main.integrity_check", "ok");
+            if (Numero(db, "SELECT count(*) FROM pragma_foreign_key_check") != 0)
+                throw new InvalidDataException("La base contiene referencias inválidas.");
+        }
+
+        // Para este DDL se admiten solo variaciones de separadores. Literales,
+        // comentarios e identificadores delimitados se conservan como tokens enteros.
+        private static readonly Regex Token = new Regex(
+            @"--[^\r\n]*|/\*[\s\S]*?(?:\*/|\z)|[xX]'[0-9a-fA-F]*'|'(?:''|[^'])*'|""(?:""""|[^""])*""|" +
+            @"\[[^\]]*\]|`(?:``|[^`])*`|[\w$]+|->>|->|<>|!=|==|<=|>=|<<|>>|\|\||[^ \t\r\n\f]",
+            RegexOptions.CultureInvariant);
+
+        private static IEnumerable<string> Catalogo(SQLiteConnection db)
+        {
+            const string sql = "SELECT type,name,tbl_name,sql FROM main.sqlite_schema " +
+                "WHERE name NOT GLOB 'sqlite_*' ORDER BY type,name";
+            using (var cmd = new SQLiteCommand(sql, db))
+            using (var filas = cmd.ExecuteReader())
+            {
+                while (filas.Read())
+                {
+                    for (int i = 0; i < 3; i++)
+                        yield return filas.GetString(i);
+                    foreach (Match token in Token.Matches(filas.GetString(3)))
+                        yield return token.Value;
+                    yield return null;
+                }
+            }
+        }
+
+        private static void Script(SQLiteConnection db, string nombre)
+        {
+            string recurso = "GastosPersonales.Sql." + nombre + ".sql";
+            using (var stream = typeof(InicializadorBaseDatos).Assembly.GetManifestResourceStream(recurso))
+            {
+                if (stream == null)
+                    throw new InvalidOperationException("Falta el recurso " + recurso);
+                using (var lector = new StreamReader(stream, Encoding.UTF8, true))
+                    Ejecutar(db, lector.ReadToEnd());
+            }
+        }
+
+        private static void Ejecutar(SQLiteConnection db, string sql)
+        {
+            using (var cmd = new SQLiteCommand(sql, db))
+                cmd.ExecuteNonQuery();
+        }
+
+        private static long Numero(SQLiteConnection db, string sql)
+        {
+            using (var cmd = new SQLiteCommand(sql, db))
+                return Convert.ToInt64(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+        }
+
+        private static List<string> Textos(SQLiteConnection db, string sql)
+        {
+            var valores = new List<string>();
+            using (var cmd = new SQLiteCommand(sql, db))
+            using (var filas = cmd.ExecuteReader())
+                while (filas.Read()) valores.Add(filas.GetString(0));
+            return valores;
+        }
+
+        private static void ExigirTexto(SQLiteConnection db, string sql, string esperado,
+            string mensaje = "La comprobación de integridad o del modo SQLite falló.")
+        {
+            if (!Textos(db, sql).SequenceEqual(new[] { esperado }, StringComparer.OrdinalIgnoreCase))
+                throw new InvalidDataException(mensaje);
+        }
+    }
+}
