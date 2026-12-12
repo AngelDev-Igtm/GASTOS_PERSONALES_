@@ -7,6 +7,8 @@
         private System.Windows.Forms.Label marca;
         private System.Windows.Forms.Button opcionInicio;
         private System.Windows.Forms.Button opcionMovimientos;
+        private System.Windows.Forms.Button opcionMetodos;
+        private System.Windows.Forms.Button opcionTransferencias;
         private System.Windows.Forms.Button opcionCuentas;
         private System.Windows.Forms.Button opcionCategorias;
         private System.Windows.Forms.Button opcionPresupuestos;
@@ -39,6 +41,8 @@
             this.marca = new System.Windows.Forms.Label();
             this.opcionInicio = new System.Windows.Forms.Button();
             this.opcionMovimientos = new System.Windows.Forms.Button();
+            this.opcionMetodos = new System.Windows.Forms.Button();
+            this.opcionTransferencias = new System.Windows.Forms.Button();
             this.opcionCuentas = new System.Windows.Forms.Button();
             this.opcionCategorias = new System.Windows.Forms.Button();
             this.opcionPresupuestos = new System.Windows.Forms.Button();
@@ -87,11 +91,13 @@
             this.menu.Margin = new System.Windows.Forms.Padding(0);
             this.menu.Padding = new System.Windows.Forms.Padding(16, 14, 16, 14);
             this.menu.ColumnCount = 1;
-            this.menu.RowCount = 12;
+            this.menu.RowCount = 14;
             this.menu.Name = "menu";
             this.estructura.Controls.Add(this.menu, 0, 0);
             this.menu.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
             this.menu.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 60F));
+            this.menu.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 37F));
+            this.menu.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 37F));
             this.menu.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 37F));
             this.menu.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 37F));
             this.menu.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 37F));
@@ -131,9 +137,31 @@
             this.opcionMovimientos.BackColor = System.Drawing.Color.FromArgb(30, 41, 59);
             this.opcionMovimientos.ForeColor = System.Drawing.Color.FromArgb(148, 163, 184);
             this.opcionMovimientos.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-            this.opcionMovimientos.Click += new System.EventHandler(this.ModuloPendiente_Click);
+            this.opcionMovimientos.Click += new System.EventHandler(this.Finanzas_Click);
             this.opcionMovimientos.Name = "opcionMovimientos";
             this.menu.Controls.Add(this.opcionMovimientos, 0, 2);
+            // opcionMetodos
+            this.opcionMetodos.Text = "Métodos de pago";
+            this.opcionMetodos.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.opcionMetodos.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.opcionMetodos.FlatAppearance.BorderSize = 0;
+            this.opcionMetodos.BackColor = System.Drawing.Color.FromArgb(30, 41, 59);
+            this.opcionMetodos.ForeColor = System.Drawing.Color.FromArgb(148, 163, 184);
+            this.opcionMetodos.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.opcionMetodos.Click += new System.EventHandler(this.Finanzas_Click);
+            this.opcionMetodos.Name = "opcionMetodos";
+            this.menu.Controls.Add(this.opcionMetodos, 0, 10);
+            // opcionTransferencias
+            this.opcionTransferencias.Text = "Transferencias";
+            this.opcionTransferencias.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.opcionTransferencias.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.opcionTransferencias.FlatAppearance.BorderSize = 0;
+            this.opcionTransferencias.BackColor = System.Drawing.Color.FromArgb(30, 41, 59);
+            this.opcionTransferencias.ForeColor = System.Drawing.Color.FromArgb(148, 163, 184);
+            this.opcionTransferencias.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.opcionTransferencias.Click += new System.EventHandler(this.Finanzas_Click);
+            this.opcionTransferencias.Name = "opcionTransferencias";
+            this.menu.Controls.Add(this.opcionTransferencias, 0, 11);
             // opcionCuentas
             this.opcionCuentas.Text = "Cuentas";
             this.opcionCuentas.Dock = System.Windows.Forms.DockStyle.Fill;
@@ -142,7 +170,7 @@
             this.opcionCuentas.BackColor = System.Drawing.Color.FromArgb(30, 41, 59);
             this.opcionCuentas.ForeColor = System.Drawing.Color.FromArgb(148, 163, 184);
             this.opcionCuentas.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-            this.opcionCuentas.Click += new System.EventHandler(this.ModuloPendiente_Click);
+            this.opcionCuentas.Click += new System.EventHandler(this.Finanzas_Click);
             this.opcionCuentas.Name = "opcionCuentas";
             this.menu.Controls.Add(this.opcionCuentas, 0, 3);
             // opcionCategorias
@@ -153,7 +181,7 @@
             this.opcionCategorias.BackColor = System.Drawing.Color.FromArgb(30, 41, 59);
             this.opcionCategorias.ForeColor = System.Drawing.Color.FromArgb(148, 163, 184);
             this.opcionCategorias.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-            this.opcionCategorias.Click += new System.EventHandler(this.ModuloPendiente_Click);
+            this.opcionCategorias.Click += new System.EventHandler(this.Finanzas_Click);
             this.opcionCategorias.Name = "opcionCategorias";
             this.menu.Controls.Add(this.opcionCategorias, 0, 4);
             // opcionPresupuestos
@@ -221,7 +249,7 @@
             this.btnCerrarSesion.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             this.btnCerrarSesion.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnCerrarSesion.Name = "btnCerrarSesion";
-            this.menu.Controls.Add(this.btnCerrarSesion, 0, 11);
+            this.menu.Controls.Add(this.btnCerrarSesion, 0, 13);
             // contenido
             this.contenido.Dock = System.Windows.Forms.DockStyle.Fill;
             this.contenido.Padding = new System.Windows.Forms.Padding(20);
@@ -348,7 +376,7 @@
             this.movimientosTitulo.Name = "movimientosTitulo";
             this.movimientos.Controls.Add(this.movimientosTitulo, 0, 0);
             // movimientosEstado
-            this.movimientosEstado.Text = "Los movimientos estarán disponibles en la etapa de cuentas y movimientos.";
+            this.movimientosEstado.Text = "Consulta el historial desde Movimientos.";
             this.movimientosEstado.Font = new System.Drawing.Font("Segoe UI", 11F);
             this.movimientosEstado.ForeColor = System.Drawing.Color.FromArgb(148, 163, 184);
             this.movimientosEstado.Dock = System.Windows.Forms.DockStyle.Fill;

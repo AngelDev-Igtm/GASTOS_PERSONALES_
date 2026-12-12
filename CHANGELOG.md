@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Día 3 · Cierre técnico y administrativo del 12 de diciembre de 2026
+
+- Se integraron el núcleo financiero y la corrección extraordinaria del CRUD en un único cierre con SQLite V3.
+- Los cuatro TRX finales acreditan 121 pruebas aprobadas por configuración y 484 ejecuciones sin fallos ni omisiones. El cotejo por nombre conserva los 94 casos del primer cierre.
+- Quedan pendientes las verificaciones manuales de los cinco módulos y del diseñador de Visual Studio. Este registro de desarrollo permanece en Unreleased.
+
+### Día 3 · Corrección extraordinaria
+
+- Actualización a SQLite V3 con respaldos verificados, secuencia compartida y auditoría de operaciones. Se conservan las definiciones históricas V1 y V2.
+- Rectificación y anulación con control de versión y reconstrucción de los saldos afectados. Protección de pagos vinculados.
+- Reactivación, edición de apertura sin historial, eliminación condicionada y saldo cero para nuevas bajas de cuentas.
+- [Matriz funcional, pruebas y límites](docs/11-CorreccionCRUD.md).
+
+### Día 3 · Operaciones en soles
+
+- Gestión de cuentas, categorías y métodos de pago con desactivación e historial.
+- Registro de ingresos, gastos y transferencias con validación transaccional de saldos. Esta primera etapa utilizó SQLite V2, que se conserva como origen de la migración a V3.
+- Pruebas de precisión, concurrencia, reversión y navegación. [Detalle técnico](docs/10-CierreDia3.md)
+
 ### Día 2 · Acceso local
 
 - Inicialización automática de SQLite, alta del único titular, inicio y cierre de sesión desde Windows Forms.

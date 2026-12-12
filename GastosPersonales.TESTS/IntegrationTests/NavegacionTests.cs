@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -53,7 +53,14 @@ namespace GastosPersonales.TESTS
             }
         }
 
-        private void EjecutarFlujo(EntornoSQLite entorno, bool reapertura)
+        [STATestMethod]
+        public void PrincipalAbreLosCincoModulos()
+        {
+            using (var entorno = new EntornoSQLite())
+                EjecutarFlujo(entorno, false, true);
+        }
+
+        private void EjecutarFlujo(EntornoSQLite entorno, bool reapertura, bool probarModulos = false)
         {
             var tipo = Presentacion().GetType("GASTOS_PERSONALES.ContextoAplicacion", true);
             using (var contexto = (ApplicationContext)Activator.CreateInstance(tipo, entorno.Fabrica))
@@ -63,6 +70,8 @@ namespace GastosPersonales.TESTS
                 Exception fallo = null;
                 int paso = 0;
                 int ultimoPaso = -1;
+                int indice = 0;
+                string[] opciones = { "Cuentas", "Categorias", "Metodos", "Movimientos", "Transferencias" };
                 reloj.Tick += (s, e) =>
                 {
                     try
@@ -105,6 +114,21 @@ namespace GastosPersonales.TESTS
                             paso = 2;
                             ((Button)form.AcceptButton).PerformClick();
                         }
+                        else if (paso == 7)
+                        {
+                            var modal = Application.OpenForms.Cast<Form>().SingleOrDefault(x => x.GetType().Name == "FrmFinanzas");
+                            if (modal == null || !modal.Visible) return;
+                            try { Assert.IsNotNull(ControlDe<DataGridView>(modal, "historial").DataSource); }
+                            finally { modal.Close(); }
+                            indice++;
+                            paso = 2;
+                        }
+                        else if (paso == 2 && form.Name == "FrmPrincipal" && probarModulos && indice < opciones.Length)
+                        {
+                            var boton = ControlDe<Button>(form, "opcion" + opciones[indice]);
+                            paso = 7;
+                            form.BeginInvoke(new Action(boton.PerformClick));
+                        }
                         else if (paso == 2 && form.Name == "FrmPrincipal")
                         {
                             StringAssert.Contains(ControlDe<Label>(form, "identidad").Text, "Titular");
@@ -138,6 +162,78 @@ namespace GastosPersonales.TESTS
                 reloj.Stop();
                 Assert.IsNull(fallo, fallo?.ToString());
                 Assert.AreEqual(5, paso);
+            }
+        }
+
+        // Opera sobre el formulario real con la misma fábrica temporal que la sesión.
+        [STATestMethod]
+        public void RectificarYAnularDesdeLaGrilla()
+        {
+            using (var entorno = new EntornoSQLite())
+            {
+                entorno.Inicializar();
+                var acceso = new AutenticacionService(new UsuarioRepository(entorno.Fabrica), new PasswordHasher());
+                acceso.Registrar("Titular", Clave, Clave);
+                Assert.IsTrue(acceso.IniciarSesion("Titular", Clave));
+                var cuentas = new CuentaService(new CuentaRepository(entorno.Fabrica), acceso);
+                long cuenta = cuentas.Registrar(new GastosPersonales.CORE.Models.Cuenta(1,"Prueba","EFECTIVO",500,DateTime.Today,null));
+                long cat = new CategoriaRepository(entorno.Fabrica).ListarPorTipo("GASTO").First().IdCategoria;
+                long medio = new MetodoPagoRepository(entorno.Fabrica).Listar().First().IdMetodo;
+                var operaciones = new MovimientoService(new MovimientoRepository(entorno.Fabrica), acceso);
+                long id = operaciones.Registrar(new GastosPersonales.CORE.Models.Movimiento(1,cuenta,cat,medio,"GASTO",300,DateTime.Today,"Prueba"));
+                var tipo = Presentacion().GetType("GASTOS_PERSONALES.Forms.FrmFinanzas", true);
+                using (var form = (Form)Activator.CreateInstance(tipo, BindingFlags.Instance | BindingFlags.NonPublic,
+                    null, new object[] { entorno.Fabrica, acceso, "Movimientos" }, null))
+                {
+                    form.Show();
+                    Application.DoEvents();
+                    var grilla = ControlDe<DataGridView>(form, "historial");
+                    Assert.HasCount(1, grilla.Rows.Cast<DataGridViewRow>().ToList());
+                    var editar = ControlDe<Button>(form,"Editar");
+                    var anular = ControlDe<Button>(form,"Anular");
+                    var guardar = ControlDe<Button>(form,"Registrar");
+                    Assert.IsTrue(editar.Enabled && anular.Enabled);
+                    editar.PerformClick();
+                    var importe = ControlDe<TextBox>(form,"importe");
+                    Assert.AreEqual(300m, decimal.Parse(importe.Text, System.Globalization.CultureInfo.GetCultureInfo("es-PE")));
+                    importe.Text = "80";
+                    guardar.PerformClick();
+                    StringAssert.Contains(ControlDe<Label>(form,"mensaje").Text, "motivo");
+                    Assert.IsTrue(form.Visible && guardar.Enabled);
+                    var motivo = ControlDe<TextBox>(form,"motivo");
+                    motivo.Text = "Importe";
+                    Responder(form, guardar, false);
+                    Assert.AreEqual(200m, cuentas.Saldo(cuenta));
+                    Responder(form, guardar, true);
+                    Assert.AreEqual(420m, cuentas.Saldo(cuenta));
+                    Assert.AreEqual(1L, grilla.Rows[0].Cells["Version"].Value);
+                    motivo.Text = "Duplicado";
+                    Responder(form, anular, true);
+                    Assert.AreEqual(500m, cuentas.Saldo(cuenta));
+                    Assert.IsTrue((bool)grilla.Rows[0].Cells["Anulada"].Value);
+                    Assert.IsFalse(editar.Enabled || anular.Enabled);
+                    Assert.HasCount(2, operaciones.Historial(id));
+                    form.Close();
+                }
+            }
+        }
+
+        private static void Responder(Form form, Button boton, bool aceptar)
+        {
+            bool respondido = false;
+            using (var reloj = new Timer { Interval = 50 })
+            {
+                reloj.Tick += (s,e) =>
+                {
+                    IntPtr dialogo = GetLastActivePopup(form.Handle);
+                    if (dialogo == IntPtr.Zero || dialogo == form.Handle) return;
+                    respondido = PostMessage(dialogo, 0x0111, (IntPtr)(aceptar ? 6 : 7), IntPtr.Zero);
+                    if (respondido) reloj.Stop();
+                };
+                reloj.Start();
+                boton.PerformClick();
+                reloj.Stop();
+                Assert.IsTrue(respondido, ControlDe<Label>(form,"mensaje").Text);
             }
         }
 

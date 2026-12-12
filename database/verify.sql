@@ -1,3 +1,4 @@
+﻿-- Verificación de instalaciones V3. Ejecutar en modo de lectura.
 -- Version del esquema
 
 PRAGMA user_version;
@@ -107,3 +108,21 @@ SELECT * FROM VW_DeudaPendiente;
 SELECT * FROM VW_PagosSuscripcion;
 
 SELECT * FROM VW_FlujoIngresosGastos;
+
+-- Si todo es coherente las siguientes consultas devuelven cero filas.
+SELECT 'Movimiento' AS entidad, id_movimiento AS registro FROM Movimiento m
+WHERE version<>(SELECT count(*) FROM AuditoriaFinanciera a WHERE a.id_movimiento=m.id_movimiento)
+UNION ALL
+SELECT 'Transferencia', id_transferencia FROM Transferencia t
+WHERE version<>(SELECT count(*) FROM AuditoriaFinanciera a WHERE a.id_transferencia=t.id_transferencia);
+
+SELECT id_cuenta FROM VW_SaldoCuenta
+WHERE typeof(saldo_centimos)<>'integer' OR saldo_centimos<0;
+
+SELECT id_pago_suscripcion FROM PagoSuscripcion p
+JOIN Movimiento m USING(id_movimiento) WHERE m.anulada=1;
+
+SELECT entidad, registro FROM VW_Dependencia
+WHERE (entidad='Cuenta' AND registro NOT IN (SELECT id_cuenta FROM Cuenta))
+   OR (entidad='Categoria' AND registro NOT IN (SELECT id_categoria FROM Categoria))
+   OR (entidad='MetodoPago' AND registro NOT IN (SELECT id_metodo FROM MetodoPago));

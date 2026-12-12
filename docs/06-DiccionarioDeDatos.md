@@ -1,4 +1,6 @@
-﻿# Diccionario de datos · esquema 2
+﻿# Diccionario de datos · esquemas 2 y 3
+
+El modelo vigente conserva los campos de V2 y añade [las definiciones V3](#extensión-v3).
 
 Fuente: [schema.sql](../database/schema.sql). Las columnas monetarias representan céntimos de PEN. «Sin definir» indica que no hay cláusula DEFAULT. Una INTEGER PRIMARY KEY obtiene su identificador de SQLite si se omite al insertar. Todas las tablas son STRICT. La columna «Admite NULL» expresa la nulabilidad del valor almacenado. Los ejemplos son sintéticos e ilustran campos individuales. El hash, el salt y las iteraciones de ejemplo sirven únicamente para describir el esquema.
 
@@ -245,3 +247,44 @@ En el alta real el derivado de 32 bytes y el salt de 16 bytes se representan en 
 - `VW_FlujoIngresosGastos` — Movimientos más intereses y costos pagados. Excluye el capital y los traspasos propios.
 - `VW_PagosSuscripcion` — Período, fecha e importe del movimiento asociado al pago.
 - `VW_SaldoCuenta` — Saldo inicial más movimientos, traspasos netos y desembolsos, menos pagos de préstamos.
+
+## Extensión V3
+
+Fuente de los cambios en [migration_002_to_003.sql](../database/migration_002_to_003.sql). Las nuevas tablas son STRICT. Salvo indicación expresa, las columnas son obligatorias y carecen de valor predeterminado. Los ID INTEGER PRIMARY KEY se generan al insertar.
+
+| Tabla | Columna | Tipo y restricciones | Significado y ejemplo |
+|---|---|---|---|
+| Cuenta, Categoria, MetodoPago | identidad | TEXT, inicial vacío | Identidad generada con 16 bytes aleatorios en hexadecimal al migrar o crear. Permanece estable |
+| Las tres anteriores | revision | TEXT, inicial vacío | Token aleatorio renovado en la edición o baja. El token leído debe coincidir al escribir |
+| Movimiento | metodo_historico | TEXT, admite NULL | Nombre conocido del medio, por ejemplo Efectivo. V2 solo permite recuperar el nombre al migrar |
+| Movimiento, Transferencia | anulada | INTEGER, 0 o 1, inicial 0 | 1 excluye el registro de cálculos |
+| Ambas | version | INTEGER ≥ 0, inicial 0 | Revisión 1 después del primer cambio |
+| Ambas | motivo | TEXT, admite NULL al crear | Último motivo. Las modificaciones exigen de 1 a 250 caracteres tras recortar |
+| AuditoriaFinanciera | id | INTEGER PK | Identificador de revisión, por ejemplo 12 |
+| AuditoriaFinanciera | id_usuario | INTEGER FK Usuario | Titular 1 |
+| AuditoriaFinanciera | id_movimiento, id_transferencia | INTEGER FK a las respectivas tablas, admiten NULL individualmente | Exactamente una referencia, por ejemplo movimiento 14 |
+| AuditoriaFinanciera | cuenta_anterior | INTEGER FK Cuenta | Cuenta del movimiento u origen anterior, por ejemplo 3 |
+| AuditoriaFinanciera | destino_anterior | INTEGER FK Cuenta, admite NULL | Destino previo de transferencia, por ejemplo 4 |
+| AuditoriaFinanciera | categoria_anterior, metodo_anterior | INTEGER FK Categoria y MetodoPago, admiten NULL | Referencias previas de un movimiento, por ejemplo 7 y 9 |
+| AuditoriaFinanciera | accion | TEXT | RECTIFICAR o ANULAR |
+| AuditoriaFinanciera | version | INTEGER > 0 | Unicidad por operación y versión, por ejemplo 2 |
+| AuditoriaFinanciera | motivo | TEXT, longitud recortada de 1 a 250 | Importe incorrecto |
+| AuditoriaFinanciera | fecha_utc | TEXT, CURRENT_TIMESTAMP | Hora UTC, ejemplo 2026-01-10 12:00:00 |
+| AuditoriaFinanciera | anterior, posterior | TEXT, JSON válido | Instantáneas con identidad, referencias, importe en céntimos, fecha, descripción, estado y versión |
+| CambioCatalogo | id | INTEGER PK | Número del evento, por ejemplo 1 |
+| CambioCatalogo | entidad, identidad | TEXT | Nombre de tabla y token persistente del elemento |
+| CambioCatalogo | registro, id_usuario | INTEGER, titular limitado a 1 | ID de catálogo y titular del sistema local |
+| CambioCatalogo | accion, revision | TEXT | EDITAR, REACTIVAR, DESACTIVAR o ELIMINAR y token anterior |
+| CambioCatalogo | fecha_utc | TEXT, CURRENT_TIMESTAMP | Hora UTC de la modificación |
+| CambioCatalogo | anterior, posterior | TEXT | Valores del catálogo. La eliminación deja el texto JSON null como posterior |
+| OrdenFinanciero | secuencia | INTEGER PK | Orden compartido de inserción desde V3, por ejemplo 35 |
+| OrdenFinanciero | entidad, registro | TEXT e INTEGER, pareja única | Por ejemplo Transferencia y 42. Sin asignación retrospectiva |
+
+### Objetos adicionales
+
+- IX_CambioCatalogo_Registro indexa entidad y registro. Los índices implícitos de unicidad se cuentan aparte.
+- Los triggers Alta, Revision y Eliminar para cada catálogo asignan tokens y conservan cambios. Cuenta_Apertura protege referencias históricas y Cuenta_Baja exige saldo cero.
+- Los triggers Orden se aplican a Movimiento, Transferencia, Prestamo y PagoPrestamo. El pago de suscripción usa su movimiento sin generar otra entrada monetaria.
+- Conservar, Version y Auditar para movimientos y transferencias bloquean borrados, supervisan revisiones e insertan evidencia. Los dos triggers PagoSuscripcion_Vigente impiden enlazar operaciones anuladas.
+- Los seis triggers UPDATE y DELETE de las tres tablas nuevas rechazan alteraciones de su historial.
+- VW_Dependencia proyecta entidad, registro, origen y referencia. Las cuatro vistas financieras se describen en [Base de datos](05-BaseDeDatos.md#consultas).

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Data.SQLite;
 using System.Diagnostics;
@@ -50,13 +50,13 @@ namespace GastosPersonales.DATA.Database
                 {
                     Ejecutar(db, "BEGIN");
                     long version = Numero(db, "PRAGMA user_version");
-                    if (version != 1 && version != 2)
+                    if (version < 1 || version > 3)
                         throw new InvalidDataException("Versión de esquema no admitida: " + version);
                     Verificar(db, (int)version);
                     if (version == 1)
                         Precondiciones(db);
                     Ejecutar(db, "COMMIT");
-                    if (version == 2)
+                    if (version == 3)
                         return null;
                 }
 
@@ -86,6 +86,7 @@ namespace GastosPersonales.DATA.Database
                 etapa?.Invoke("semilla aplicada");
                 Verificar(db, 2);
                 VerificarSemilla(db);
+                ActualizarV3(db);
             }
             etapa?.Invoke("instalación verificada");
         }
@@ -111,27 +112,61 @@ namespace GastosPersonales.DATA.Database
                     Ejecutar(db, "COMMIT");
                     // En DELETE el modo EXCLUSIVE conserva el bloqueo al terminar
                     // esta transacción. El script puede abrir su propia transacción.
-                    Verificar(db, 1);
-                    Precondiciones(db);
+                    int version = checked((int)Numero(db, "PRAGMA user_version"));
+                    if (version != 1 && version != 2)
+                        throw new InvalidDataException("El origen cambió durante el bloqueo.");
+                    Verificar(db, version);
+                    if (version == 1) Precondiciones(db);
                     etapa?.Invoke("origen exclusivo");
                     Directory.CreateDirectory(fabrica.DirectorioRespaldos);
-                    string nombre = "GastosPersonales-v1-" + Guid.NewGuid().ToString("N") + ".db";
-                    string destino = Path.Combine(fabrica.DirectorioRespaldos, nombre);
-                    PublicarTemporal(fabrica.DirectorioRespaldos, destino, temporal => Respaldar(db, temporal));
-                    respaldo = destino;
-                    Script(db, "migration_001_to_002");
-                    etapa?.Invoke("migración aplicada");
-                    Verificar(db, 2);
+                    respaldo = CopiaVerificada(db, version);
+                    if (version == 1)
+                    {
+                        Script(db, "migration_001_to_002");
+                        etapa?.Invoke("migración aplicada");
+                        Verificar(db, 2);
+                        CopiaVerificada(db, 2);
+                    }
+                    ActualizarV3(db);
                 }
                 return respaldo;
             }
             catch (Exception error) when (respaldo != null)
             {
-                throw new InvalidOperationException("La verificación o migración falló. Respaldo V1: " + respaldo, error);
+                throw new InvalidOperationException("La verificación o migración falló. Respaldo inicial: " + respaldo, error);
             }
         }
 
-        private static void Respaldar(SQLiteConnection origen, string temporal)
+        private string CopiaVerificada(SQLiteConnection db, int version)
+        {
+            string nombre = "GastosPersonales-v" + version + "-" + Guid.NewGuid().ToString("N") + ".db";
+            string destino = Path.Combine(fabrica.DirectorioRespaldos, nombre);
+            PublicarTemporal(fabrica.DirectorioRespaldos, destino, temporal => Respaldar(db, temporal, version));
+            return destino;
+        }
+
+        private void ActualizarV3(SQLiteConnection db)
+        {
+            const string saldos = "SELECT json_array(id_cuenta,typeof(saldo_centimos),saldo_centimos) FROM VW_SaldoCuenta ORDER BY id_cuenta";
+            var antes = Textos(db, saldos);
+            try
+            {
+                Script(db, "migration_002_to_003", true);
+                etapa?.Invoke("validando V3");
+                Verificar(db, 3);
+                if (!antes.SequenceEqual(Textos(db, saldos)))
+                    throw new InvalidDataException("Los saldos cambiaron durante la migración.");
+                Ejecutar(db, "COMMIT");
+            }
+            catch (Exception error)
+            {
+                try { Ejecutar(db, "ROLLBACK"); }
+                catch (SQLiteException estado) { error.Data["Reversión"] = estado; }
+                throw;
+            }
+        }
+
+        private static void Respaldar(SQLiteConnection origen, string temporal, int version)
         {
             using (var copia = ConexionSQLite.Conectar(temporal, false))
             {
@@ -147,8 +182,8 @@ namespace GastosPersonales.DATA.Database
             }
             using (var lectura = ConexionSQLite.Conectar(temporal, true))
             {
-                Verificar(lectura, 1);
-                Precondiciones(lectura);
+                Verificar(lectura, version);
+                if (version == 1) Precondiciones(lectura);
             }
         }
 
@@ -188,13 +223,14 @@ namespace GastosPersonales.DATA.Database
                 throw new InvalidDataException("El contenido de los catálogos iniciales es incorrecto.");
         }
 
-        private static void Verificar(SQLiteConnection db, int version)
+        internal static void Verificar(SQLiteConnection db, int version)
         {
             if (Numero(db, "PRAGMA user_version") != version)
                 throw new InvalidDataException("Versión de esquema inesperada.");
             using (var referencia = ConexionSQLite.Conectar(":memory:", false))
             {
                 Script(referencia, version == 1 ? "schema_v1" : "schema");
+                if (version == 3) Script(referencia, "migration_002_to_003");
                 if (!Catalogo(db).SequenceEqual(Catalogo(referencia), StringComparer.Ordinal))
                     throw new InvalidDataException("Las definiciones del catálogo son incompatibles.");
             }
@@ -228,7 +264,7 @@ namespace GastosPersonales.DATA.Database
             }
         }
 
-        private static void Script(SQLiteConnection db, string nombre)
+        private static void Script(SQLiteConnection db, string nombre, bool diferirCommit = false)
         {
             string recurso = "GastosPersonales.Sql." + nombre + ".sql";
             using (var stream = typeof(InicializadorBaseDatos).Assembly.GetManifestResourceStream(recurso))
@@ -236,7 +272,16 @@ namespace GastosPersonales.DATA.Database
                 if (stream == null)
                     throw new InvalidOperationException("Falta el recurso " + recurso);
                 using (var lector = new StreamReader(stream, Encoding.UTF8, true))
-                    Ejecutar(db, lector.ReadToEnd());
+                {
+                    string sql = lector.ReadToEnd().TrimEnd();
+                    if (diferirCommit)
+                    {
+                        if (!sql.EndsWith("COMMIT;", StringComparison.Ordinal))
+                            throw new InvalidDataException("Falta el cierre de migración.");
+                        sql = sql.Substring(0, sql.Length - "COMMIT;".Length);
+                    }
+                    Ejecutar(db, sql);
+                }
             }
         }
 

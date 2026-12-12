@@ -4,7 +4,13 @@ Aplicación de escritorio en desarrollo para gestionar finanzas personales en so
 
 ## Estado del proyecto
 
-El día 2 incorpora instalación local de SQLite, registro de un único titular, inicio de sesión y una pantalla principal protegida. Los módulos financieros aparecen como áreas pendientes.
+**Día 3 cerrado el 12 de diciembre de 2026.** FINANCE integra autenticación local, cuentas y saldos, categorías, métodos de pago, movimientos con filtros y transferencias propias. El cierre incluye el [CRUD financiero con auditoría y SQLite V3](docs/11-CorreccionCRUD.md). Los indicadores financieros de Inicio siguen pendientes.
+
+### Rectificación financiera y SQLite V3
+
+El titular puede corregir o anular movimientos y transferencias con motivo e historial, reactivar referencias y eliminar catálogos sin dependencias. Las cuentas necesitan saldo cero para desactivarse o eliminarse.
+
+**Aviso de actualización.** El arranque normal abre la base local y actualiza las versiones compatibles tras verificar el respaldo. Para probar sin datos reales utiliza MSTest o un perfil de Windows aislado. Las bases nuevas se publican en V3. Se conserva el esquema V2 como base reproducible.
 
 ## Objetivos y características previstas
 
@@ -21,7 +27,7 @@ El día 2 incorpora instalación local de SQLite, registro de un único titular,
 | GastosPersonales.CORE/ | Autenticación, sesión, validaciones y contratos |
 | GastosPersonales.DATA/ | Acceso a SQLite; referencia CORE |
 | GastosPersonales.TESTS/ | MSTest: casos unitarios, integración y auxiliares |
-| database/ | schema.sql, migration_001_to_002.sql, seed.sql, verify.sql y versions/schema_v1.sql |
+| database/ | schema.sql, migration_001_to_002.sql, migration_002_to_003.sql, seed.sql, verify.sql y versions/schema_v1.sql |
 | docs/ | Diseño, reglas, diccionario y evidencias |
 | GASTOS PERSONALES.slnx | Solución de cuatro proyectos |
 
@@ -39,17 +45,19 @@ msbuild 'GASTOS PERSONALES/GASTOS PERSONALES.csproj' "/p:Configuration=$configur
 dotnet test GastosPersonales.TESTS/GastosPersonales.TESTS.csproj --no-build --no-restore -c $configuracion --logger "trx;LogFileName=verificacion-local-$configuracion-$arquitectura.trx" --results-directory TestResults -- RunConfiguration.TargetPlatform=$arquitectura
 ```
 
-La compilación utiliza System.Data.SQLite.Core 1.0.119.0 ya restaurado para DATA y despliega el proveedor en TESTS y en presentación. Las pruebas crean sus propias bases en memoria y detectaron el motor SQLite 3.46.1. El ejecutable de presentación se genera en `GASTOS PERSONALES/bin/Debug/`.
+La compilación utiliza System.Data.SQLite.Core 1.0.119.0 ya restaurado para DATA y despliega el proveedor en TESTS y en presentación. Las pruebas crean sus propias bases en memoria o en directorios temporales y detectaron el motor SQLite 3.46.1. El ejecutable de presentación se genera en `GASTOS PERSONALES/bin/Debug/`.
 
 ## Verificación y cronograma
 
-El día 1 verificó 17 casos por arquitectura. El cierre del día 2 conserva la batería anterior de 76 casos y añade pruebas de navegación y seguridad. Los resultados por configuración se detallan en el informe de cierre.
+El cierre del día 3 se verificó con los cuatro archivos TRX locales de Debug y Release en x86 y x64. Cada configuración aprobó 121 casos, incluidos los 94 del primer cierre y 27 adicionales. En total se aprobaron 484 ejecuciones, sin fallos ni omisiones. Se usaron bases sintéticas temporales.
+
+La prueba gráfica automatizada cubrió la edición y anulación en Movimientos. Quedan pendientes la revisión del diseñador y el recorrido manual de los cinco módulos, incluidos filtros, foco, contraste y escalado. Véanse las [evidencias](docs/07-Pruebas.md) y la [guía de comprobación](docs/11-CorreccionCRUD.md#comprobación-manual-pendiente).
 
 | Día | Trabajo previsto | Estado |
 |---|---|---|
 | 1 | Análisis, diseño, configuración y base de datos | Implementado y probado en el entorno de cierre |
 | 2 | Conexión SQLite desde la aplicación y autenticación | Implementado |
-| 3 | Gestión de cuentas y movimientos desde la interfaz | Planificado |
+| 3 | Núcleo financiero, CRUD, auditoría y SQLite V3 | Cerrado con revisión visual pendiente |
 | 4 | Panel de saldos, suscripciones, créditos y reportes según avance | Planificado |
 | 5 | Ampliación de pruebas, documentación y publicación | Planificado |
 
@@ -64,6 +72,8 @@ El día 1 verificó 17 casos por arquitectura. El cierre del día 2 conserva la 
 - [Pruebas y resultados](docs/07-Pruebas.md)
 - [Guía de acceso](docs/08-GuiaDeAcceso.md)
 - [Cierre técnico del día 2](docs/09-CierreDia2.md)
+- [Cierre inicial del día 3](docs/10-CierreDia3.md)
+- [Corrección extraordinaria del CRUD](docs/11-CorreccionCRUD.md)
 - [Historial de cambios](CHANGELOG.md)
 
 **Autor:** Angel Eloy Marin Diaz.

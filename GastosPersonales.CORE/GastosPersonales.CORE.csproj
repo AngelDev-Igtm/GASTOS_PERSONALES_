@@ -41,13 +41,34 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Helpers\ConversorMonetario.cs" />
+    <Compile Include="Interfaces\ICategoriaRepository.cs" />
+    <Compile Include="Interfaces\ICuentaRepository.cs" />
+    <Compile Include="Interfaces\IMetodoPagoRepository.cs" />
+    <Compile Include="Interfaces\IMovimientoRepository.cs" />
     <Compile Include="Interfaces\IPasswordHasher.cs" />
+    <Compile Include="Interfaces\ITransferenciaRepository.cs" />
     <Compile Include="Interfaces\IUsuarioRepository.cs" />
+    <Compile Include="Models\Categoria.cs" />
+    <Compile Include="Models\Cuenta.cs" />
+    <Compile Include="Models\MetodoPago.cs" />
+    <Compile Include="Models\Movimiento.cs" />
+    <Compile Include="Models\Transferencia.cs" />
     <Compile Include="Models\Usuario.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Services\AutenticacionService.cs" />
+    <Compile Include="Services\CategoriaService.cs" />
+    <Compile Include="Services\CuentaService.cs" />
+    <Compile Include="Services\MetodoPagoService.cs" />
+    <Compile Include="Services\MovimientoService.cs" />
     <Compile Include="Services\PasswordHasher.cs" />
     <Compile Include="Services\SesionUsuario.cs" />
+    <Compile Include="Services\TransferenciaService.cs" />
+    <Compile Include="Validators\CategoriaValidator.cs" />
+    <Compile Include="Validators\CuentaValidator.cs" />
+    <Compile Include="Validators\MetodoPagoValidator.cs" />
+    <Compile Include="Validators\MovimientoValidator.cs" />
+    <Compile Include="Validators\TransferenciaValidator.cs" />
     <Compile Include="Validators\UsuarioValidator.cs" />
   </ItemGroup>
   <ItemGroup>

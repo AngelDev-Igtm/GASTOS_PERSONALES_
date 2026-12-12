@@ -70,6 +70,7 @@
     <Compile Include="Forms\FrmPrincipal.cs"><SubType>Form</SubType></Compile>
     <Compile Include="Forms\FrmPrincipal.Designer.cs"><DependentUpon>FrmPrincipal.cs</DependentUpon></Compile>
     <EmbeddedResource Include="Forms\FrmPrincipal.resx"><DependentUpon>FrmPrincipal.cs</DependentUpon></EmbeddedResource>
+    <Compile Include="Forms\FrmFinanzas.cs"><SubType>Form</SubType></Compile>
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <EmbeddedResource Include="Forms\FrmRegistro.resx">

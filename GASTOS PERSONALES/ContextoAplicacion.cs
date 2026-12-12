@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using GASTOS_PERSONALES.Forms;
@@ -10,11 +10,13 @@ namespace GASTOS_PERSONALES
 {
     public sealed class ContextoAplicacion : ApplicationContext
     {
+        private readonly ConexionSQLite fabrica;
         private readonly InicializadorBaseDatos inicializador;
         private readonly AutenticacionService servicio;
 
         public ContextoAplicacion(ConexionSQLite conexion)
         {
+            fabrica = conexion;
             inicializador = new InicializadorBaseDatos(conexion);
             servicio = new AutenticacionService(new UsuarioRepository(conexion), new PasswordHasher());
             Application.Idle += Iniciar;
@@ -57,6 +59,12 @@ namespace GASTOS_PERSONALES
             {
                 if (s != MainForm || !servicio.SesionActiva) return;
                 var principal = new FrmPrincipal(servicio.SesionActual);
+                principal.AbrirFinanzas += modulo =>
+                {
+                    if (principal != MainForm || !servicio.SesionActiva) return;
+                    using (var ventana = new FrmFinanzas(fabrica, servicio, modulo))
+                        ventana.ShowDialog(principal);
+                };
                 principal.SalirDeSesion += (origen, args) => MostrarLogin(string.Empty);
                 Cambiar(principal);
             };

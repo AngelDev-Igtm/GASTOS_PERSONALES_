@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
@@ -48,11 +48,21 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Repositories\CategoriaRepository.cs" />
+    <Compile Include="Repositories\ControlCatalogo.cs" />
+    <Compile Include="Repositories\RectificacionFinanciera.cs" />
+    <Compile Include="Repositories\CuentaRepository.cs" />
+    <Compile Include="Repositories\MetodoPagoRepository.cs" />
+    <Compile Include="Repositories\MovimientoRepository.cs" />
+    <Compile Include="Repositories\TransferenciaRepository.cs" />
     <Compile Include="Repositories\UsuarioRepository.cs" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Database\ConexionSQLite.cs" />
     <Compile Include="Database\InicializadorBaseDatos.cs" />
+    <EmbeddedResource Include="..\database\migration_002_to_003.sql">
+      <LogicalName>GastosPersonales.Sql.migration_002_to_003.sql</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="..\database\schema.sql">
       <LogicalName>GastosPersonales.Sql.schema.sql</LogicalName>
     </EmbeddedResource>

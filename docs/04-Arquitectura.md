@@ -67,3 +67,15 @@ El inicializador y la derivación de contraseñas trabajan fuera del hilo visual
 ### Seguridad local
 
 La autenticación controla el acceso por la interfaz. El archivo SQLite y sus respaldos siguen siendo legibles para quien tenga permisos de archivo. La confidencialidad en disco depende de Windows y de las medidas de protección del equipo. Cada conexión verifica las claves foráneas y el repositorio parametriza las entradas.
+
+## Recorrido financiero del día 3
+
+FrmPrincipal notifica la selección al contexto. Este abre FrmFinanzas de forma modal con la fábrica de conexiones y la autenticación compartida. El formulario configura los controles por módulo e inyecta repositorios concretos en servicios que dependen de interfaces de CORE. Cada operación consulta la sesión vigente.
+
+En DATA, ControlEscrituraFinanciera comparte conexión y transacción Serializable con la inserción. Se leen titular, actividad, fechas y saldo, se calcula el resultado con aritmética comprobada y se contrasta con la vista antes de confirmar. Al salir sin confirmar se revierte la transacción. Los cambios de catálogo condicionan la edición a que el registro siga activo. Si falla la recarga después de guardar, la interfaz informa que la escritura ya se realizó para evitar reintentos duplicados.
+
+## Rectificación en V3
+
+La grilla conserva la versión leída. CORE valida los datos y el motivo. DATA abre una transacción Serializable antes de leer la operación vigente. RectificacionFinanciera comprueba referencias, vigencia y titular, actualiza con condición de versión y verifica la evidencia que escribió el trigger. Reconstruye las cuentas y compara sus resultados con VW_SaldoCuenta antes de confirmar. Si se descarta la transacción, también desaparece la revisión generada.
+
+ControlCatalogo concentra edición y cambios de estado. Solo los tres repositorios proporcionan nombres de tabla y clave. Los datos de entrada se parametrizan. Los formularios presentan errores de negocio, mantienen los campos tras un rechazo y distinguen el fallo de consulta posterior al guardado. La auditoría local no constituye un registro firmado frente a un administrador del archivo.

@@ -8,6 +8,13 @@ namespace GASTOS_PERSONALES.Forms
     public partial class FrmPrincipal : Form
     {
         private readonly SesionUsuario sesion;
+        internal event Action<string> AbrirFinanzas;
+
+        private void Finanzas_Click(object sender, EventArgs e)
+        {
+            AbrirFinanzas?.Invoke(((Button)sender).Text);
+        }
+
         internal event EventHandler SalirDeSesion;
 
         public FrmPrincipal()

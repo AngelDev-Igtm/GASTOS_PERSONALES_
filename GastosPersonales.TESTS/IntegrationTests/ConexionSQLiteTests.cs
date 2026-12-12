@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Data.SQLite;
 using System.Diagnostics;
 using System.IO;
@@ -70,7 +70,7 @@ namespace GastosPersonales.TESTS
                 string salida = proceso.StandardOutput.ReadToEnd();
                 Assert.AreEqual(0, proceso.ExitCode, proceso.StandardError.ReadToEnd());
                 TestContext.WriteLine(salida.Trim());
-                StringAssert.Contains(salida, "proceso=" + arquitectura + " user_version=2 foreign_keys=1");
+                StringAssert.Contains(salida, "proceso=" + arquitectura + " user_version=3 foreign_keys=1");
                 StringAssert.Contains(salida, "SQLite.Interop.dll");
             }
         }

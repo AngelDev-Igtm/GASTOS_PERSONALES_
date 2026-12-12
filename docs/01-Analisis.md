@@ -25,7 +25,7 @@ Solución de cuatro proyectos, formulario inicial, esquema relacional, catálogo
 
 ## Limitaciones
 
-Uso individual y local en Windows, con PEN como moneda prevista. El titular ya puede registrarse, entrar y salir. Los movimientos, cálculos y reportes desde presentación siguen pendientes.
+Uso individual y local en Windows, con PEN como moneda prevista. El titular ya puede registrarse, entrar y salir. Puede administrar catálogos y cuentas, registrar movimientos y transferencias y consultar saldos. La corrección extraordinaria permite revisar errores de captura, rectificar con evidencia y anular sin borrar operaciones. Los reportes siguen pendientes.
 
 ## Perfil del usuario
 
@@ -35,12 +35,16 @@ Una persona que administra sus propias cuentas en Windows y necesita conciliar o
 
 La solución WinForms y las bibliotecas C# compilaron para .NET Framework 4.8 con MSBuild 18.11. System.Data.SQLite.Core 1.0.119.0 permite ejecutar el modelo local sin administrar un servidor. En TESTS, MSTest 4.0.2 verificó SQLite 3.46.1 con 17 casos por arquitectura. El día 2 amplía la evidencia al ejecutable WinForms y al recorrido de sesión con SQLite temporal. [Resultados y alcance](07-Pruebas.md)
 
+## Riesgo de una corrección
+
+Un cambio de cuenta o fecha puede dejar sin fondos una salida posterior aunque el saldo de hoy sea suficiente. La aplicación reproduce cada cuenta afectada antes de confirmar. Para datos anteriores a la secuencia V3 puede rechazar correcciones que no consiga demostrar seguras. Los pagos de suscripciones quedan protegidos hasta disponer del flujo correspondiente.
+
 ## Cronograma
 
 | Día | Trabajo previsto | Estado |
 |---|---|---|
 | 1 | Análisis, diseño, configuración y base de datos | Implementado y probado en el entorno de cierre |
 | 2 | Conexión SQLite desde la aplicación y autenticación | Implementado |
-| 3 | Gestión de cuentas y movimientos desde la interfaz | Planificado |
+| 3 | Gestión de cuentas y movimientos desde la interfaz | Implementado, revisión visual pendiente |
 | 4 | Panel de saldos, suscripciones, créditos y reportes según avance | Planificado |
 | 5 | Ampliación de pruebas, documentación y publicación | Planificado |

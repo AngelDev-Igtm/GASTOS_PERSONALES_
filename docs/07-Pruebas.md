@@ -76,3 +76,72 @@ El acceso local y el diagnóstico del ejecutable forman parte de la batería del
 ## Verificación del día 2
 
 La batería conserva los 76 casos locales de infraestructura y autenticación. `NavegacionTests` ejecuta un bucle WinForms en STA con un directorio exclusivo de `EntornoSQLite`. Interactúa con los controles reales, el repositorio y el hasher. Reabre el contexto con la misma base sintética después del cierre. Comprueba además el acceso directo denegado, los nombres Unicode y las fechas incompatibles. Los detalles de ejecución y la matriz de compilación están en el [informe de cierre](09-CierreDia2.md).
+
+## Día 3 · Operaciones con sesión y SQLite temporal
+
+Los cuatro proyectos se recompilaron con MSBuild de Visual Studio 2026 para .NET Framework 4.8. Se generó también el ejecutable de diagnóstico por arquitectura para la navegación. Los TRX se conservan localmente en TestResults.
+
+| Configuración | Compilación | Aprobadas | Fallidas | Omitidas | TRX |
+|---|---|---:|---:|---:|---|
+| Debug x86 | Correcta | 94 | 0 | 0 | final-dia3-Debug-x86.trx |
+| Debug x64 | Correcta | 94 | 0 | 0 | final-dia3-Debug-x64.trx |
+| Release x86 | Correcta | 94 | 0 | 0 | final-dia3-Release-x86.trx |
+| Release x64 | Correcta | 94 | 0 | 0 | final-dia3-Release-x64.trx |
+
+Se cotejaron los nombres con los TRX verificado-dia2 de cada configuración. Se conservaron los 80 casos anteriores y se añadieron 14. Las 376 ejecuciones corresponden a 94 casos distintos.
+
+Incidencia de compilación. En la ronda final, MSBuild devolvió MSB3491 al escribir GastosPersonales.DATA.csproj.CoreCompileInputs.cache en obj/Release. Se recompiló Release x64 con /p:IntermediateOutputPath=obj/Release/x64/ en ambas invocaciones de MSBuild, sin editar proyectos. El motivo del bloqueo del archivo original no se pudo atribuir a un proceso concreto.
+
+| Grupo | Casos nuevos | Evidencia y resultado esperado |
+|---|---:|---|
+| PrecisionTests | 1 | Conversión exacta, fracción de céntimo y límites de Int64 y decimal |
+| OperacionesDia3Tests | 12 | Edición y duplicados, ingresos y gastos, transferencia y conservación del total, FK, fecha con hora, baja concurrente, saldo insuficiente, tres bajas con historial, titular y fechas inválidas, gastos simultáneos, reversión tras insertar y desbordamiento de destino |
+| NavegacionTests | 1 | Registro y acceso, apertura de cinco diálogos con grillas enlazadas, cierre de sesión |
+
+La primera matriz de 92 casos por configuración fue anterior a las pruebas de fecha con hora y baja simultánea. La tabla recoge solo la versión final. Las bases temporales financieras usan un verificador sintético para aislar el dominio. El recorrido gráfico usa la autenticación real con datos sintéticos. La prueba de baja admite los dos órdenes serializables y verifica el saldo, el historial y el rechazo de una escritura posterior. Quedan por comprobar visualmente los filtros combinados, la edición desde la grilla y el escalado.
+
+## Intervención extraordinaria del CRUD
+
+### Casos anteriores adaptados
+
+Se conservan los nombres de las pruebas para poder cotejar los TRX, incluso cuando el nombre original menciona V2. Las pruebas directas de los scripts históricos mantienen sus expectativas V1 y V2.
+
+| Caso | Antes | Ahora y motivo |
+|---|---|---|
+| PublicaCatalogosCompletosYRespetaEdicionesEnV2 | Instalación final en V2 | Instalación final V3 con las mismas 35 filas, sin resembrar ni sobrescribir ediciones |
+| MigraConRespaldoVerificadoYReabreComoV2 | De V1 a V2 | Se exige V3 tras reabrir y se mantienen las aserciones de respaldo V1 y configuración heredada. Una prueba nueva exige además la copia V2 |
+| ComparaDefinicionesYRespetaLaSemantica (formato) | V2 con espaciado equivalente se abría sin copia | Se verifica V2 sin alterar sus bytes y se exige después copia y migración a V3. Cambios de literales y restricciones continúan rechazándose |
+| InterrupcionRealNoPublicaInstalacionParcial (dos etapas) | Reinicio limpio en V2 | Tras interrumpir el proceso se comprueba ausencia de archivo parcial y posterior instalación en V3 |
+| DiagnosticoWinFormsUsaProveedorDeLaArquitecturaActual | El ejecutable informaba V2 | Exige V3, proveedor nativo, proceso correspondiente y FK activas |
+| BajaConcurrenteConGastoConservaUnResultadoCoherente | Se permitía desactivar con S/ 100 o S/ 99 | El gasto consume S/ 100. La baja antes del gasto se rechaza y después puede prosperar. Se exige un único movimiento, saldo cero, baja final y rechazo de una nueva salida |
+| DesactivarPreservaHistorial (cuenta, categoría y método) | S/ 1 de gasto y S/ 99 tras la baja | Solo la cuenta consume los S/ 100. Se verifica también el importe conservado. Categoría y método mantienen S/ 1 y S/ 99 |
+
+El caso RechazaVersionDesconocidaSinReemplazo con el valor 3 sigue rechazando un catálogo V1 rotulado como V3. FalloPosteriorComunicaRespaldoYConservaV2 sigue esperando V2 si la cadena se interrumpe entre los saltos.
+
+### Incidencias de desarrollo
+
+- La primera adaptación dejó una carrera que aún exigía dar de baja con fondos. Se corrigió el escenario descrito arriba.
+- Un caso nuevo detectó que VW_FlujoIngresosGastos sumaba una fila anulada. Se agregó el filtro de vigencia y se mantuvo la expectativa de cero filas.
+- En la prueba de carrera faltaba reconocer la mayúscula de «Saldo insuficiente». Se distinguió ese rechazo esperado sin cambiar los importes ni la exigencia de un único ganador.
+- Se sustituyó una comparación de cantidad por Assert.HasCount ante MSTEST0037. Algunas rondas parciales reutilizaron un TRX de diagnóstico. Las cuatro evidencias finales tienen nombres separados.
+
+### Cobertura de los 27 casos añadidos
+
+- 22 resultados de CrudFinancieroTests.cs, que comparte la clase parcial OperacionesDia3Tests y su entorno temporal. Comprueban referencias actuales y antiguas, control de versión, estados, precisión, concurrencia, flujo, orden histórico y reversión. Incluyen dos variantes de ingreso consumido, con y sin reposición posterior.
+- 4 resultados de MigracionV3Tests.cs para copia V2 y cuenta inactiva con saldo, cadena desde V1, rechazo de catálogo V3 alterado y recuperación tras fallo antes de confirmar.
+- 1 resultado STA de NavegacionTests.cs. RectificarYAnularDesdeLaGrilla utiliza sesión real sintética, abre Movimientos, comprueba la edición y el motivo obligatorio, cancela y acepta confirmaciones, revisa los saldos en el servicio y comprueba la grilla y los botones tras anular.
+
+### Matriz final del CRUD
+
+Los cuatro proyectos compilaron con MSBuild de Visual Studio 2026 para .NET Framework 4.8. Las duraciones corresponden al intervalo entre inicio y fin de cada TRX, sin compilación. Se cotejaron por nombre los resultados con final-dia3 de la misma configuración.
+
+| Configuración | Aprobadas | Fallidas | Omitidas | Anteriores / nuevas | Tiempo | Archivo local en TestResults |
+|---|---:|---:|---:|---:|---:|---|
+| Debug x86 | 121 | 0 | 0 | 94 / 27 | 83,77 s | crud-dia3-Debug-x86.trx |
+| Debug x64 | 121 | 0 | 0 | 94 / 27 | 80,31 s | crud-dia3-Debug-x64.trx |
+| Release x86 | 121 | 0 | 0 | 94 / 27 | 89,51 s | crud-dia3-Release-x86.trx |
+| Release x64 | 121 | 0 | 0 | 94 / 27 | 81,18 s | crud-dia3-Release-x64.trx |
+
+Se completaron 484 ejecuciones de 121 casos distintos. No hubo errores ni advertencias del compilador en la matriz final. En Release x64 MSBuild tuvo que reintentar la escritura de GastosPersonales.DATA.csproj.FileListAbsolute.txt en obj/Release/x64 por acceso denegado y continuó correctamente. No se identificó el proceso causante.
+
+[Informe extraordinario](11-CorreccionCRUD.md)
