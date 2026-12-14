@@ -531,10 +531,7 @@ namespace GASTOS_PERSONALES.Forms
             decimal valor = 0;
             if (EsCuenta || EsOperacion)
             {
-                string entrada = monto.Text.Trim().Replace(',', '.');
-                if (entrada.Length - entrada.IndexOf('.') > 3 && entrada.Contains(".") ||
-                    !decimal.TryParse(entrada, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out valor))
-                    throw new ArgumentException("Introduce soles con hasta dos decimales y sin separador de miles.");
+                valor = GastosPersonales.CORE.Helpers.ConversorMonetario.LeerSoles(monto.Text);
             }
             int titular = acceso.SesionActual?.IdUsuario ?? throw new InvalidOperationException("Sesión cerrada.");
             if (EsOperacion)

@@ -1,6 +1,6 @@
-﻿# Diccionario de datos · esquemas 2 y 3
+﻿# Diccionario de datos · esquemas 2, 3 y 4
 
-El modelo vigente conserva los campos de V2 y añade [las definiciones V3](#extensión-v3).
+El modelo vigente conserva los campos de V2 y añade [las definiciones V3](#extensión-v3) y [las de V4](#extensión-v4).
 
 Fuente: [schema.sql](../database/schema.sql). Las columnas monetarias representan céntimos de PEN. «Sin definir» indica que no hay cláusula DEFAULT. Una INTEGER PRIMARY KEY obtiene su identificador de SQLite si se omite al insertar. Todas las tablas son STRICT. La columna «Admite NULL» expresa la nulabilidad del valor almacenado. Los ejemplos son sintéticos e ilustran campos individuales. El hash, el salt y las iteraciones de ejemplo sirven únicamente para describir el esquema.
 
@@ -288,3 +288,56 @@ Fuente de los cambios en [migration_002_to_003.sql](../database/migration_002_to
 - Conservar, Version y Auditar para movimientos y transferencias bloquean borrados, supervisan revisiones e insertan evidencia. Los dos triggers PagoSuscripcion_Vigente impiden enlazar operaciones anuladas.
 - Los seis triggers UPDATE y DELETE de las tres tablas nuevas rechazan alteraciones de su historial.
 - VW_Dependencia proyecta entidad, registro, origen y referencia. Las cuatro vistas financieras se describen en [Base de datos](05-BaseDeDatos.md#consultas).
+
+
+## Extensión V4
+
+Fuente de esta ampliación [migration_003_to_004.sql](../database/migration_003_to_004.sql). Ejemplos sintéticos. Los identificadores y versiones se leen como enteros de 64 bits.
+
+### Columnas añadidas
+
+| Tabla | Columna | Tipo y nulabilidad | Predeterminado y significado |
+|---|---|---|---|
+| Presupuesto, Suscripcion, Prestamo, PagoPrestamo | version | INTEGER obligatorio | 0, no negativa. Cada modificación exige incrementar una unidad |
+| Las cuatro anteriores | motivo | TEXT admite nulo | Sin valor al crear. Al cambiar se exige de 1 a 250 caracteres tras recortar |
+| Suscripcion | ancla | TEXT admite nulo | Sin valor inicial por defecto. Referencia del día de calendario, por ejemplo 2024-01-31. Se inicializa con el vencimiento conocido |
+| Prestamo, PagoPrestamo | anulado | INTEGER obligatorio | 0 vigente o 1 anulado. Comienza en 0 |
+
+### RegistroServicio
+
+| Columna | Tipo | Condición y ejemplo |
+|---|---|---|
+| id_pago_suscripcion | INTEGER | PK, identifica el pago histórico, por ejemplo 12 |
+| id_suscripcion | INTEGER | Obligatoria, FK a Suscripcion, ejemplo 3 |
+| id_movimiento | INTEGER | Obligatoria, única, FK a Movimiento, ejemplo 18 |
+| periodo | TEXT | Obligatorio, mes válido AAAA-MM, ejemplo 2024-02 |
+| vencimiento | TEXT | Fecha de la obligación, ejemplo 2024-02-29. Nula junto a siguiente en vínculos heredados |
+| siguiente | TEXT | Próximo vencimiento, ejemplo 2024-03-31. Si hay fechas, debe ser posterior y el vencimiento corresponder al período |
+| anulada | INTEGER | Obligatoria, 0 por defecto, solo 0 o 1 |
+| version | INTEGER | Obligatoria, no negativa, 0 por defecto |
+| motivo | TEXT | Nulo al crear, exigido al revisar, por ejemplo «Corrección de importe» |
+| enlace | INTEGER | Generada virtual, ID del pago si está vigente y NULL al anular. FK diferida a PagoSuscripcion |
+
+### RevisionPlan
+
+| Columna | Tipo | Condición y ejemplo |
+|---|---|---|
+| id | INTEGER | PK de la revisión, ejemplo 9 |
+| id_usuario | INTEGER | Obligatoria, FK a Usuario, titular 1 |
+| entidad | TEXT | Obligatoria, ejemplo PagoPrestamo |
+| registro | INTEGER | Obligatoria, ID lógico de la entidad, ejemplo 2 |
+| version | INTEGER | Obligatoria, única junto con entidad y registro, ejemplo 1 |
+| accion | TEXT | Obligatoria, por ejemplo RECTIFICAR, EDITAR, ANULAR o ELIMINAR |
+| motivo | TEXT | Obligatorio, 1 a 250 caracteres tras recortar, ejemplo «Corrección de fecha» |
+| fecha_utc | TEXT | Obligatoria, CURRENT_TIMESTAMP, ejemplo 2026-01-10 10:30:00 UTC |
+| anterior | TEXT | Admite nulo en el DDL. Cuando se informa debe ser JSON válido, por ejemplo `{"version":0}` |
+| posterior | TEXT | JSON válido o nulo en la retirada, ejemplo `{"version":1}` |
+| cuenta_anterior | INTEGER | FK opcional a Cuenta, ejemplo 4 |
+| metodo_anterior | INTEGER | FK opcional a MetodoPago, ejemplo 6 |
+
+### Índice, triggers y vistas
+
+- IX_Servicio_Periodo es único para id_suscripcion y periodo cuando anulada vale 0. La unicidad del movimiento permanece incluso después de anular.
+- Version4 y Auditar4 controlan y registran las revisiones de Presupuesto, Suscripcion, Prestamo, PagoPrestamo y RegistroServicio. Retirar4 exige evidencia en los dos primeros y Conservar4 bloquea los borrados de los otros tres.
+- TR_RevisionPlan_Update y TR_RevisionPlan_Delete protegen la evidencia. TR_EnlaceServicio valida la correspondencia del pago y TR_EnlaceServicio_Update impide alterar su identidad directamente. Son 19 triggers adicionales. Los dos controles de componentes de PagoPrestamo se reconstruyen para contar pagos vigentes y rechazar contratos anulados.
+- VW_SaldoCuenta, VW_DeudaPendiente y VW_FlujoIngresosGastos consideran los nuevos estados. VW_Dependencia incluye cuenta y método anteriores. VW_PagosSuscripcion mantiene la interfaz de pagos vigentes. Para consultar anulaciones se lee RegistroServicio con Movimiento.

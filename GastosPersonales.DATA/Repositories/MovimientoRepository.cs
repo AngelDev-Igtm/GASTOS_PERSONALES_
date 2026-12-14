@@ -33,6 +33,17 @@ namespace GastosPersonales.DATA.Repositories
 
         public long Registrar(Movimiento movimiento)
         {
+            using (var db = _conexion.Abrir())
+            using (var tx = db.BeginTransaction(IsolationLevel.Serializable))
+            {
+                long id = Registrar(db, tx, movimiento);
+                tx.Commit();
+                return id;
+            }
+        }
+
+        internal static long Registrar(SQLiteConnection db, SQLiteTransaction transaccion, Movimiento movimiento)
+        {
             if (movimiento == null)
                 throw new ArgumentNullException(nameof(movimiento));
 
@@ -53,9 +64,6 @@ namespace GastosPersonales.DATA.Repositories
 
             string fecha = ControlEscrituraFinanciera.ValidarFecha(movimiento.Fecha);
 
-            using (var db = _conexion.Abrir())
-            using (var transaccion = db.BeginTransaction(
-                IsolationLevel.Serializable))
             {
                 ControlEscrituraFinanciera.ValidarCuenta(db,transaccion,movimiento.IdUsuario,movimiento.IdCuenta,fecha);
 
@@ -136,7 +144,6 @@ namespace GastosPersonales.DATA.Repositories
                     throw new InvalidOperationException("El saldo resultante no coincide con el esperado.");
                 }
 
-                transaccion.Commit();
 
                 return idMovimiento;
             }
@@ -332,14 +339,14 @@ namespace GastosPersonales.DATA.Repositories
                         SELECT 1
                         FROM Prestamo
                         WHERE id_cuenta = @idCuenta
-                        AND fecha_desembolso > @fecha
+                        AND anulado=0 AND fecha_desembolso > @fecha
 
                         UNION ALL
 
                         SELECT 1
                         FROM PagoPrestamo
                         WHERE id_cuenta = @idCuenta
-                        AND fecha_pago > @fecha
+                        AND anulado=0 AND fecha_pago > @fecha
                     );";
 
                 cmd.Parameters.Clear();

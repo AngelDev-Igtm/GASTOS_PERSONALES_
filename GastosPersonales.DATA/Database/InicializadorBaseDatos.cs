@@ -50,13 +50,13 @@ namespace GastosPersonales.DATA.Database
                 {
                     Ejecutar(db, "BEGIN");
                     long version = Numero(db, "PRAGMA user_version");
-                    if (version < 1 || version > 3)
+                    if (version < 1 || version > 4)
                         throw new InvalidDataException("Versión de esquema no admitida: " + version);
                     Verificar(db, (int)version);
                     if (version == 1)
                         Precondiciones(db);
                     Ejecutar(db, "COMMIT");
-                    if (version == 3)
+                    if (version == 4)
                         return null;
                 }
 
@@ -87,6 +87,7 @@ namespace GastosPersonales.DATA.Database
                 Verificar(db, 2);
                 VerificarSemilla(db);
                 ActualizarV3(db);
+                ActualizarV4(db);
             }
             etapa?.Invoke("instalación verificada");
         }
@@ -113,7 +114,7 @@ namespace GastosPersonales.DATA.Database
                     // En DELETE el modo EXCLUSIVE conserva el bloqueo al terminar
                     // esta transacción. El script puede abrir su propia transacción.
                     int version = checked((int)Numero(db, "PRAGMA user_version"));
-                    if (version != 1 && version != 2)
+                    if (version < 1 || version > 3)
                         throw new InvalidDataException("El origen cambió durante el bloqueo.");
                     Verificar(db, version);
                     if (version == 1) Precondiciones(db);
@@ -127,7 +128,12 @@ namespace GastosPersonales.DATA.Database
                         Verificar(db, 2);
                         CopiaVerificada(db, 2);
                     }
-                    ActualizarV3(db);
+                    if (version < 3)
+                    {
+                        ActualizarV3(db);
+                        CopiaVerificada(db, 3);
+                    }
+                    ActualizarV4(db);
                 }
                 return respaldo;
             }
@@ -145,16 +151,23 @@ namespace GastosPersonales.DATA.Database
             return destino;
         }
 
-        private void ActualizarV3(SQLiteConnection db)
+        private void ActualizarV3(SQLiteConnection db) => Actualizar(db, 3, "migration_002_to_003");
+        private void ActualizarV4(SQLiteConnection db) => Actualizar(db, 4, "migration_003_to_004");
+
+        private void Actualizar(SQLiteConnection db, int destino, string script)
         {
             const string saldos = "SELECT json_array(id_cuenta,typeof(saldo_centimos),saldo_centimos) FROM VW_SaldoCuenta ORDER BY id_cuenta";
+            const string deuda = "SELECT json_array(id_prestamo,capital_pendiente_centimos,interes_pendiente_centimos,otros_pendientes_centimos,total_pendiente_centimos) FROM VW_DeudaPendiente ORDER BY id_prestamo";
+            const string pagos = "SELECT json_array(id_pago_suscripcion,id_suscripcion,id_movimiento,periodo,monto_pagado_centimos) FROM VW_PagosSuscripcion ORDER BY id_pago_suscripcion";
             var antes = Textos(db, saldos);
+            var deudas = Textos(db, deuda);
+            var enlaces = Textos(db, pagos);
             try
             {
-                Script(db, "migration_002_to_003", true);
-                etapa?.Invoke("validando V3");
-                Verificar(db, 3);
-                if (!antes.SequenceEqual(Textos(db, saldos)))
+                Script(db, script, true);
+                etapa?.Invoke("validando V" + destino);
+                Verificar(db, destino);
+                if (!antes.SequenceEqual(Textos(db, saldos)) || !deudas.SequenceEqual(Textos(db,deuda)) || !enlaces.SequenceEqual(Textos(db,pagos)))
                     throw new InvalidDataException("Los saldos cambiaron durante la migración.");
                 Ejecutar(db, "COMMIT");
             }
@@ -230,13 +243,51 @@ namespace GastosPersonales.DATA.Database
             using (var referencia = ConexionSQLite.Conectar(":memory:", false))
             {
                 Script(referencia, version == 1 ? "schema_v1" : "schema");
-                if (version == 3) Script(referencia, "migration_002_to_003");
+                if (version >= 3) Script(referencia, "migration_002_to_003");
+                if (version >= 4) Script(referencia, "migration_003_to_004");
                 if (!Catalogo(db).SequenceEqual(Catalogo(referencia), StringComparer.Ordinal))
                     throw new InvalidDataException("Las definiciones del catálogo son incompatibles.");
             }
             ExigirTexto(db, "PRAGMA main.integrity_check", "ok");
             if (Numero(db, "SELECT count(*) FROM pragma_foreign_key_check") != 0)
                 throw new InvalidDataException("La base contiene referencias inválidas.");
+            if (version == 4) VerificarPlan(db);
+        }
+
+        // Los CHECK de cada columna no evitan que SQLite promueva una suma a REAL.
+        // Estas comprobaciones también se ejecutan antes del COMMIT de la migración.
+        private static void VerificarPlan(SQLiteConnection db)
+        {
+            if (Numero(db, @"SELECT EXISTS(SELECT 1 FROM VW_SaldoCuenta
+                    WHERE typeof(saldo_centimos)<>'integer' OR saldo_centimos<0)
+                OR EXISTS(SELECT 1 FROM VW_DeudaPendiente
+                    WHERE typeof(total_pendiente_centimos)<>'integer' OR capital_pendiente_centimos<0
+                       OR interes_pendiente_centimos<0 OR otros_pendientes_centimos<0)") != 0)
+                throw new InvalidDataException("Una cuenta o deuda tiene un importe incompatible.");
+
+            if (Numero(db, @"SELECT EXISTS(
+                    SELECT 1 FROM RegistroServicio r
+                    JOIN Movimiento m USING(id_movimiento)
+                    JOIN Suscripcion s ON s.id_suscripcion=r.id_suscripcion
+                    LEFT JOIN PagoSuscripcion p ON p.id_pago_suscripcion=r.id_pago_suscripcion
+                    WHERE m.anulada<>r.anulada OR m.tipo<>'GASTO' OR m.id_usuario<>s.id_usuario
+                       OR m.id_categoria<>s.id_categoria OR (p.id_pago_suscripcion IS NULL)<>r.anulada
+                       OR p.id_movimiento<>r.id_movimiento OR p.id_suscripcion<>r.id_suscripcion OR p.periodo<>r.periodo)
+                OR EXISTS(SELECT 1 FROM PagoSuscripcion p LEFT JOIN RegistroServicio r USING(id_pago_suscripcion)
+                    WHERE r.id_pago_suscripcion IS NULL)
+                OR EXISTS(SELECT 1 FROM PagoPrestamo a JOIN Prestamo b USING(id_prestamo)
+                    WHERE a.anulado=0 AND b.anulado=1)") != 0)
+                throw new InvalidDataException("Hay pagos incompatibles con su contrato o movimiento.");
+
+            if (Numero(db, @"WITH actuales(entidad,registro,version) AS (
+                    SELECT 'Presupuesto',id_presupuesto,version FROM Presupuesto
+                    UNION ALL SELECT 'Suscripcion',id_suscripcion,version FROM Suscripcion
+                    UNION ALL SELECT 'RegistroServicio',id_pago_suscripcion,version FROM RegistroServicio
+                    UNION ALL SELECT 'Prestamo',id_prestamo,version FROM Prestamo
+                    UNION ALL SELECT 'PagoPrestamo',id_pago_prestamo,version FROM PagoPrestamo)
+                SELECT EXISTS(SELECT 1 FROM actuales a WHERE version<>(
+                    SELECT count(*) FROM RevisionPlan r WHERE r.entidad=a.entidad AND r.registro=a.registro))") != 0)
+                throw new InvalidDataException("El historial de revisiones está incompleto.");
         }
 
         // Para este DDL se admiten solo variaciones de separadores. Literales,

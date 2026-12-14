@@ -56,7 +56,7 @@ namespace GASTOS_PERSONALES
                     string esperado = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, arquitectura, "SQLite.Interop.dll");
                     Console.WriteLine("SQLite={0} proceso={1} user_version={2} foreign_keys={3} modulo={4}",
                         motor, arquitectura, version, fk, nativo);
-                    return motor >= new Version(3, 37, 0) && version == 3 && fk == 1 &&
+                    return motor >= new Version(3, 37, 0) && version == 4 && fk == 1 &&
                         string.Equals(esperado, nativo, StringComparison.OrdinalIgnoreCase) ? 0 : 1;
                 }
             }

@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+### Día 4 · Cierre administrativo del 13 de diciembre de 2026
+
+- Se registran en `master` los cinco módulos, SQLite V4, las correcciones de la auditoría y FIL-01. El [inventario del día 4](docs/12-CierreDia4.md#archivos-de-la-intervención) comprende 30 archivos modificados y 20 nuevos.
+- Se cotejaron los cuatro TRX finales y la huella de las fuentes. Las 652 ejecuciones aprobadas corresponden a 163 casos en cada configuración. Las 90 evidencias locales incluyen intentos fallidos e interrumpidos y quedan fuera de Git.
+- Se conservan las limitaciones de calendario y los [pendientes de revisión](docs/12-CierreDia4.md#pendientes-clasificados-para-el-día-5). El día 5 sigue sin iniciar. La aceptación y cualquier publicación requieren decisión del propietario.
+
+### Día 4 · Corrección final de FIL-01
+
+- Presupuestos admite el año completo, un mes exacto en formato AAAA-MM o el campo vacío. Una entrada inválida retira las filas y muestra el formato esperado.
+- Se añadieron seis regresiones de filtros, incluida la recarga combinada con identificador y categoría. La matriz posterior a FIL-01 aprobó 163 casos por configuración, con 652 ejecuciones sin fallos ni omisiones.
+- Se limpiaron exclusivamente espacios finales en el diseñador y el recurso de FrmPrincipal. El [informe de cierre](docs/12-CierreDia4.md#corrección-final-de-fil-01) conserva las verificaciones previas, las nuevas evidencias y los pendientes de aceptación.
+
+### Día 4 · Planificación, deuda y consultas locales
+
+- Se incorporaron presupuestos mensuales con alertas, servicios con vencimiento por calendario y préstamos recibidos con deuda por componente. Cada pago requiere una acción del titular.
+- Inicio y Reportes comparten los importes vigentes. El cálculo separa transferencias y capital de los intereses y costos pagados.
+- Se añadió la migración incremental V3 a V4 autorizada. El inicializador verifica copias de las bases existentes, catálogo, integridad, saldos, deuda y vínculos. Se conservan los scripts históricos.
+- Se añadieron pruebas de calendario, concurrencia, auditoría, reversión, conciliación y navegación. En la matriz inicial, las cuatro configuraciones aprobaron los 121 casos previos y los 25 nuevos, con 584 ejecuciones sin fallos ni omisiones. Véanse los [resultados y pendientes](docs/12-CierreDia4.md).
+
+### Día 4 · Auditoría extraordinaria del 13 de diciembre de 2026
+
+- Se unificó la entrada con coma o punto y se invalidaron los resultados anteriores al modificar filtros. Se protegió el calendario de servicios heredados y se corrigió el bloqueo del editor cuando el período ya estaba pagado.
+- Se rechazaron los abonos basados en pagos desactualizados, las solicitudes anteriores a un cambio de precio y los totales de deuda fuera del rango entero. La suscripción distingue un cambio de versión de un registro ausente.
+- Se conservaron los resultados fallidos e interrumpidos. Tres tandas habían agotado la espera antes de guardar. Se probaron hilos dedicados sin ampliar los 20 segundos y se verificó la respuesta exacta del segundo escritor.
+- Las cuatro configuraciones aprobaron 157 pruebas cada una, con 628 ejecuciones sin fallos ni omisiones en la matriz anterior a FIL-01. Se midieron por separado la lectura del informe y la respuesta de la cuadrícula con 10.000 movimientos sintéticos. Continúan pendientes la revisión manual y la aceptación del propietario. Véanse las [evidencias](docs/07-Pruebas.md#auditoría-extraordinaria-del-13-de-diciembre-de-2026).
+
 ### Día 3 · Cierre técnico y administrativo del 12 de diciembre de 2026
 
 - Se integraron el núcleo financiero y la corrección extraordinaria del CRUD en un único cierre con SQLite V3.

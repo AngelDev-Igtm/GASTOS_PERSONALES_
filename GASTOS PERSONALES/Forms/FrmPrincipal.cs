@@ -39,6 +39,11 @@ namespace GASTOS_PERSONALES.Forms
         private void ModuloPendiente_Click(object sender, EventArgs e)
         {
             var opcion = (Button)sender;
+            if (opcion != opcionConfiguracion)
+            {
+                Finanzas_Click(sender, e);
+                return;
+            }
             MessageBox.Show(this, "Este módulo estará disponible en una próxima etapa.",
                 opcion.Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -48,6 +53,11 @@ namespace GASTOS_PERSONALES.Forms
             if (MessageBox.Show(this, "¿Deseas cerrar la sesión?", Text, MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
                 SalirDeSesion?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void movimientos_Paint(object sender, PaintEventArgs e)
+        {
+
         }
     }
 }

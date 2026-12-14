@@ -14,7 +14,7 @@ namespace GastosPersonales.TESTS
 {
     [TestClass]
     [DoNotParallelize]
-    public class NavegacionTests
+    public partial class NavegacionTests
     {
         public TestContext TestContext { get; set; }
 
@@ -60,7 +60,14 @@ namespace GastosPersonales.TESTS
                 EjecutarFlujo(entorno, false, true);
         }
 
-        private void EjecutarFlujo(EntornoSQLite entorno, bool reapertura, bool probarModulos = false)
+        [STATestMethod]
+        public void Dia4NavegaDesdeInicioAutenticado()
+        {
+            using (var entorno = new EntornoSQLite())
+                EjecutarFlujo(entorno, false, true, true);
+        }
+
+        private void EjecutarFlujo(EntornoSQLite entorno, bool reapertura, bool probarModulos = false, bool dia4 = false)
         {
             var tipo = Presentacion().GetType("GASTOS_PERSONALES.ContextoAplicacion", true);
             using (var contexto = (ApplicationContext)Activator.CreateInstance(tipo, entorno.Fabrica))
@@ -72,6 +79,7 @@ namespace GastosPersonales.TESTS
                 int ultimoPaso = -1;
                 int indice = 0;
                 string[] opciones = { "Cuentas", "Categorias", "Metodos", "Movimientos", "Transferencias" };
+                if (dia4) opciones = new[] { "Presupuestos", "Suscripciones", "Prestamos", "Reportes" };
                 reloj.Tick += (s, e) =>
                 {
                     try
@@ -116,7 +124,9 @@ namespace GastosPersonales.TESTS
                         }
                         else if (paso == 7)
                         {
-                            var modal = Application.OpenForms.Cast<Form>().SingleOrDefault(x => x.GetType().Name == "FrmFinanzas");
+                            var modal = Application.OpenForms.Cast<Form>().SingleOrDefault(x => dia4
+                                ? x.GetType().Name == "FrmPlan" || x.GetType().Name == "FrmReportes"
+                                : x.GetType().Name == "FrmFinanzas");
                             if (modal == null || !modal.Visible) return;
                             try { Assert.IsNotNull(ControlDe<DataGridView>(modal, "historial").DataSource); }
                             finally { modal.Close(); }
@@ -126,6 +136,7 @@ namespace GastosPersonales.TESTS
                         else if (paso == 2 && form.Name == "FrmPrincipal" && probarModulos && indice < opciones.Length)
                         {
                             var boton = ControlDe<Button>(form, "opcion" + opciones[indice]);
+                            if (dia4) Assert.AreEqual(8, ControlDe<TabControl>(form, "panelInicio").TabCount);
                             paso = 7;
                             form.BeginInvoke(new Action(boton.PerformClick));
                         }

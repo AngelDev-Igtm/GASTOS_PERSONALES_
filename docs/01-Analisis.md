@@ -25,7 +25,7 @@ Solución de cuatro proyectos, formulario inicial, esquema relacional, catálogo
 
 ## Limitaciones
 
-Uso individual y local en Windows, con PEN como moneda prevista. El titular ya puede registrarse, entrar y salir. Puede administrar catálogos y cuentas, registrar movimientos y transferencias y consultar saldos. La corrección extraordinaria permite revisar errores de captura, rectificar con evidencia y anular sin borrar operaciones. Los reportes siguen pendientes.
+Uso individual y local en Windows, con PEN como moneda prevista. El titular ya puede registrarse, entrar y salir. Puede administrar catálogos y cuentas, registrar movimientos y transferencias y consultar saldos. La corrección extraordinaria permite revisar errores de captura, rectificar con evidencia y anular sin borrar operaciones. Puede planificar límites mensuales, registrar pagos de servicios y deuda, consultar indicadores y filtrar reportes.
 
 ## Perfil del usuario
 
@@ -37,7 +37,7 @@ La solución WinForms y las bibliotecas C# compilaron para .NET Framework 4.8 co
 
 ## Riesgo de una corrección
 
-Un cambio de cuenta o fecha puede dejar sin fondos una salida posterior aunque el saldo de hoy sea suficiente. La aplicación reproduce cada cuenta afectada antes de confirmar. Para datos anteriores a la secuencia V3 puede rechazar correcciones que no consiga demostrar seguras. Los pagos de suscripciones quedan protegidos hasta disponer del flujo correspondiente.
+Un cambio de cuenta o fecha puede dejar sin fondos una salida posterior aunque el saldo de hoy sea suficiente. La aplicación reproduce cada cuenta afectada antes de confirmar. Para datos anteriores a la secuencia V3 puede rechazar correcciones que no consiga demostrar seguras. Cada pago de servicio se corrige desde su contrato para mantener el historial y el vencimiento sincronizados.
 
 ## Cronograma
 
@@ -46,5 +46,5 @@ Un cambio de cuenta o fecha puede dejar sin fondos una salida posterior aunque e
 | 1 | Análisis, diseño, configuración y base de datos | Implementado y probado en el entorno de cierre |
 | 2 | Conexión SQLite desde la aplicación y autenticación | Implementado |
 | 3 | Gestión de cuentas y movimientos desde la interfaz | Implementado, revisión visual pendiente |
-| 4 | Panel de saldos, suscripciones, créditos y reportes según avance | Planificado |
+| 4 | Inicio, presupuestos, suscripciones, préstamos recibidos e informes | Implementado, revisión visual pendiente |
 | 5 | Ampliación de pruebas, documentación y publicación | Planificado |

@@ -79,3 +79,44 @@ En DATA, ControlEscrituraFinanciera comparte conexión y transacción Serializab
 La grilla conserva la versión leída. CORE valida los datos y el motivo. DATA abre una transacción Serializable antes de leer la operación vigente. RectificacionFinanciera comprueba referencias, vigencia y titular, actualiza con condición de versión y verifica la evidencia que escribió el trigger. Reconstruye las cuentas y compara sus resultados con VW_SaldoCuenta antes de confirmar. Si se descarta la transacción, también desaparece la revisión generada.
 
 ControlCatalogo concentra edición y cambios de estado. Solo los tres repositorios proporcionan nombres de tabla y clave. Los datos de entrada se parametrizan. Los formularios presentan errores de negocio, mantienen los campos tras un rechazo y distinguen el fallo de consulta posterior al guardado. La auditoría local no constituye un registro firmado frente a un administrador del archivo.
+
+
+## Día 4 · Planificación y consultas
+
+```mermaid
+flowchart LR
+    ContextoAplicacion --> FrmPrincipal
+    FrmPrincipal --> FrmPlan
+    FrmPlan --> EditorPlan
+    FrmPrincipal --> FrmReportes
+    FrmPrincipal --> PlanService
+    FrmPlan --> PlanService
+    FrmReportes --> PlanService
+    PlanService --> AutenticacionService
+    PlanService --> PlanValidator
+    PlanService --> IPlanRepository
+    PlanRepository -. implementa .-> IPlanRepository
+    PlanRepository --> MovimientoRepository
+    PlanRepository --> RectificacionFinanciera
+    PlanRepository --> SQLite[(SQLite V4)]
+```
+
+El contexto compone el servicio después de autenticar. Cada llamada exige el titular de la sesión. El editor trabaja sobre una copia del registro e incluye la versión leída. La interfaz envía datos de negocio, nunca SQL. Los formularios se abren de forma modal y al cerrarlos se actualiza Inicio.
+
+PlanRepository se divide en tres archivos parciales para separar el mantenimiento, los pagos y la consulta. La unidad interna conserva conexión, transacción y titular durante toda la petición. El cobro llama a la misma escritura de movimientos del día 3 y la rectificación reutiliza la reconstrucción histórica. Las excepciones interrumpen la operación y la eliminación de la transacción sin confirmar provoca la reversión.
+
+ConsultasPlan obtiene una instantánea de lectura por consulta. Lee saldos, catálogos y operaciones por separado, agrupa consumo por categoría y período y agrega únicamente los costos financieros de los pagos de préstamos. InformeFinanciero aplica filtros y totales en memoria. Este diseño favorece la coherencia en un archivo personal. Es necesario medir tiempos y memoria con historiales extensos antes de decidir sobre paginación o agregaciones adicionales en SQLite.
+
+### Revisión de calidad del día 4
+
+**Concurrencia.** El constructor de Pago recibe una suscripción o un préstamo de la consulta. Conserva identidad, nombre y versión. El préstamo incluye una revisión derivada de la suma de `1 + version` de todos sus abonos, incluso los anulados. Un alta añade una unidad. Cada rectificación o anulación la incrementa. Esta propiedad depende del bloqueo del borrado físico y del incremento obligatorio de versión. El valor se contrasta dentro de la transacción de escritura. La lectura obsoleta se rechaza y el titular decide si inicia un nuevo abono después de actualizar.
+
+**Conflictos de escritura.** En PagosPlan, no encontrar la suscripción y encontrar otra versión generan mensajes distintos. En un abono, ExigirPagosVigentes distingue el cambio de la revisión de pagos del cambio en el contrato. La sesión debe volver a leer los datos antes de enviar otra operación. Las pruebas de dos escritores solo aceptan el conflicto previsto para el caso. Un bloqueo de SQLite o un fallo de almacenamiento debe hacer fallar el ensayo.
+
+**Calendario heredado.** La consulta calcula el último período vigente del servicio. Inicio, la acción de cobro y el editor utilizan la propiedad RequiereFecha. La fecha se puede completar si falta o ya quedó cubierta. El repositorio impone la condición definitiva dentro de la transacción y exige un mes posterior a los pagos heredados. Un pago vigente con calendario acreditado conserva su protección.
+
+**Precisión.** Los editores financieros comparten ConversorMonetario.LeerSoles. Se revisa la cantidad de decimales antes de analizar el texto para evitar que una cadena muy larga pierda precisión. Las consultas y el inicializador rechazan componentes o saldos negativos y totales que SQLite haya promovido a REAL.
+
+**Experiencia de uso.** Un cambio de filtro retira los resultados anteriores. Las confirmaciones identifican la operación y muestran los importes pertinentes. Si la escritura termina y la recarga falla, FrmPlan informa del guardado y retira los datos obsoletos. El estado de filtros y los fallos de lectura no deshacen un cambio confirmado.
+
+**Costo de las consultas.** CalcularFlujo recorre las partidas filtradas una vez para sumar ingresos y gastos. El ordenamiento se reserva para las listas de detalle. Los pagos se asocian a los contratos ya materializados y se agrupan las revisiones por préstamo. Se sigue leyendo el historial completo en el hilo de la interfaz. La [medición con 10.000 movimientos](07-Pruebas.md#rendimiento-con-10000-movimientos) separa la materialización y el cálculo del tiempo de actualizar Reportes hasta el repintado solicitado. Quedan por medir el consumo de memoria, la respuesta al desplazamiento y el tiempo percibido en el equipo de destino.

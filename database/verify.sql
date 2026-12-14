@@ -1,4 +1,4 @@
-﻿-- Verificación de instalaciones V3. Ejecutar en modo de lectura.
+﻿-- Verificación de instalaciones V4. Ejecutar en modo de lectura.
 -- Version del esquema
 
 PRAGMA user_version;
@@ -77,7 +77,12 @@ UNION ALL
 SELECT 'Prestamo', COUNT(*) FROM Prestamo
 
 UNION ALL
-SELECT 'PagoPrestamo', COUNT(*) FROM PagoPrestamo;
+SELECT 'PagoPrestamo', COUNT(*) FROM PagoPrestamo
+UNION ALL SELECT 'RegistroServicio',COUNT(*) FROM RegistroServicio
+UNION ALL SELECT 'RevisionPlan',COUNT(*) FROM RevisionPlan
+UNION ALL SELECT 'CambioCatalogo',COUNT(*) FROM CambioCatalogo
+UNION ALL SELECT 'OrdenFinanciero',COUNT(*) FROM OrdenFinanciero
+UNION ALL SELECT 'AuditoriaFinanciera',COUNT(*) FROM AuditoriaFinanciera;
 
 -- Categorias por tipo
 
@@ -126,3 +131,32 @@ SELECT entidad, registro FROM VW_Dependencia
 WHERE (entidad='Cuenta' AND registro NOT IN (SELECT id_cuenta FROM Cuenta))
    OR (entidad='Categoria' AND registro NOT IN (SELECT id_categoria FROM Categoria))
    OR (entidad='MetodoPago' AND registro NOT IN (SELECT id_metodo FROM MetodoPago));
+
+
+SELECT r.id_pago_suscripcion FROM RegistroServicio r
+JOIN Movimiento m USING(id_movimiento)
+JOIN Suscripcion s ON s.id_suscripcion=r.id_suscripcion
+LEFT JOIN PagoSuscripcion p ON p.id_pago_suscripcion=r.id_pago_suscripcion
+WHERE m.anulada<>r.anulada OR m.tipo<>'GASTO' OR m.id_usuario<>s.id_usuario
+   OR m.id_categoria<>s.id_categoria OR (p.id_pago_suscripcion IS NULL)<>r.anulada
+   OR p.id_movimiento<>r.id_movimiento OR p.id_suscripcion<>r.id_suscripcion OR p.periodo<>r.periodo;
+
+SELECT p.id_pago_suscripcion FROM PagoSuscripcion p LEFT JOIN RegistroServicio r USING(id_pago_suscripcion)
+WHERE r.id_pago_suscripcion IS NULL;
+
+SELECT a.id_pago_prestamo FROM PagoPrestamo a JOIN Prestamo b USING(id_prestamo)
+WHERE a.anulado=0 AND b.anulado=1;
+
+SELECT id_prestamo FROM VW_DeudaPendiente
+WHERE typeof(total_pendiente_centimos)<>'integer' OR capital_pendiente_centimos<0
+   OR interes_pendiente_centimos<0 OR otros_pendientes_centimos<0;
+
+WITH actuales(entidad,registro,version) AS (
+    SELECT 'Presupuesto',id_presupuesto,version FROM Presupuesto
+    UNION ALL SELECT 'Suscripcion',id_suscripcion,version FROM Suscripcion
+    UNION ALL SELECT 'RegistroServicio',id_pago_suscripcion,version FROM RegistroServicio
+    UNION ALL SELECT 'Prestamo',id_prestamo,version FROM Prestamo
+    UNION ALL SELECT 'PagoPrestamo',id_pago_prestamo,version FROM PagoPrestamo
+)
+SELECT entidad,registro FROM actuales a WHERE version<>(
+    SELECT count(*) FROM RevisionPlan r WHERE r.entidad=a.entidad AND r.registro=a.registro);

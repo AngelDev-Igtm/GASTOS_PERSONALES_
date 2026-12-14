@@ -50,7 +50,7 @@ namespace GastosPersonales.TESTS
                 using (var db = copia.Abrir()) VerificarDatos(db, "2");
                 using (var db = e.Fabrica.Abrir())
                 {
-                    VerificarDatos(db, "3");
+                    VerificarDatos(db, "4");
                     Assert.AreEqual("0", Valor(db, "SELECT count(*) FROM OrdenFinanciero"));
                 }
                 var repo = new GastosPersonales.DATA.Repositories.CuentaRepository(e.Fabrica);
@@ -83,7 +83,7 @@ namespace GastosPersonales.TESTS
                     Assert.AreEqual("0", Valor(db, "SELECT count(*) FROM sqlite_schema WHERE name='AuditoriaFinanciera'"));
                 }
                 Assert.IsNotNull(e.Inicializar());
-                using (var db = e.Fabrica.Abrir()) VerificarDatos(db, "3");
+                using (var db = e.Fabrica.Abrir()) VerificarDatos(db, "4");
             }
         }
 
@@ -95,7 +95,7 @@ namespace GastosPersonales.TESTS
                 e.PrepararV1();
                 using (var db = e.Fabrica.Abrir()) Ejecutar(db, "INSERT INTO Configuracion VALUES('dato','heredado')");
                 e.Inicializar();
-                foreach (string v in new[] { "1", "2" })
+                foreach (string v in new[] { "1", "2", "3" })
                 {
                     string ruta = Directory.GetFiles(e.Fabrica.DirectorioRespaldos, "*-v" + v + "-*.db")[0];
                     using (var db = new ConexionSQLite(ruta, e.Directorio).Abrir())
@@ -104,7 +104,7 @@ namespace GastosPersonales.TESTS
                         Assert.AreEqual("heredado", Valor(db, "SELECT valor FROM Configuracion WHERE clave='dato'"));
                     }
                 }
-                using (var db = e.Fabrica.Abrir()) InicializadorBaseDatos.Verificar(db, 3);
+                using (var db = e.Fabrica.Abrir()) InicializadorBaseDatos.Verificar(db, 4);
             }
         }
 

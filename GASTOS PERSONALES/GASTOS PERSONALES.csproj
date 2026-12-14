@@ -57,6 +57,11 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Forms\EstiloPlan.cs" />
+    <Compile Include="Forms\FrmPlan.cs" />
+    <Compile Include="Forms\EditorPlan.cs" />
+    <Compile Include="Forms\FrmReportes.cs" />
+    <Compile Include="Forms\Dashboard.cs" />
     <Compile Include="Forms\FrmRegistro.cs">
       <SubType>Form</SubType>
     </Compile>

@@ -12,7 +12,7 @@
 | RN-008 | Un cargo de suscripción cuenta una vez | Movimiento único y par suscripción/período único; triggers exigen gasto compatible | Vincular alta del movimiento y del pago en una transacción |
 | RN-009 | El presupuesto limita una categoría de gasto por mes | Unicidad usuario/categoría/período y triggers de categoría de gasto | Comparar ejecución con límite |
 | RN-010 | Los saldos se derivan de operaciones | Vista combina saldo inicial, movimientos, transferencias y préstamos; la apertura queda protegida tras operar | Cuentas consulta VW_SaldoCuenta |
-| RN-011 | Los pagos deben preservar historia | Se lee el importe del movimiento y se protegen ciertas identidades; el precio vigente puede cambiar | Acordar rectificación trazable del importe o fecha del movimiento vinculado (FIN-01) |
+| RN-011 | Los pagos deben preservar historia | Se lee el importe del movimiento y se protegen ciertas identidades; el precio vigente puede cambiar | Rectificación coordinada del gasto y del vínculo desde Suscripciones |
 | RN-012 | Un fallo no debe dividir una operación relacionada | Scripts con transacciones; FK por conexión | Transacción compartida por las escrituras de cada operación |
 | RN-013 | Proteger las credenciales locales | Usuario exige hash y salt de texto no vacíos e iteraciones positivas. El esquema solo valida estos campos | PasswordHasher genera salt de 16 bytes y deriva 32 bytes con PBKDF2-HMAC-SHA256 y 600 000 iteraciones |
 | RN-014 | Aislar datos privados y entradas del usuario | Las FK exigen activación por conexión; el esquema admite parámetros para los valores de las operaciones | UsuarioRepository usa parámetros. Las pruebas usan bases sintéticas. Los permisos de Windows protegen los archivos de datos y respaldo |
@@ -26,9 +26,20 @@
 
 - RN-019. Solo se borra físicamente una referencia sin dependencias financieras, incluidas las conservadas por auditoría. Las cuentas deben estar a cero. Se puede corregir saldo inicial y apertura únicamente sin historial financiero.
 - RN-020. Una rectificación conserva el identificador y sustituye el efecto de la revisión previa. Se reconstruyen las cuentas anteriores y nuevas por fecha y secuencia. En fechas heredadas se prueban primero los débitos sin orden conocido. Un saldo intermedio negativo impide confirmar.
-- RN-021. Una anulación es definitiva. Las vistas omiten su efecto y el listado conserva la operación. No se puede rectificar ni anular directamente un pago de suscripción.
+- RN-021. Una anulación es definitiva. Las vistas omiten su efecto y el listado conserva la operación. Movimientos bloquea la edición directa de un gasto de suscripción.
 - RN-022. Rectificación y anulación requieren motivo, versión actual, sesión y cuentas activas. Cambios y auditoría se confirman juntos. Cada movimiento conserva el nombre del método de pago conocido al registrar o migrar.
+
+## Reglas del día 4
+
+- RN-023. Consumo mensual = gastos vigentes de la categoría y mes del movimiento. El saldo presupuestario puede ser negativo. Los gastos financieros sin categoría se incluyen en el flujo general.
+- RN-024. El estado cambia a Advertencia al consumir el 80 %, a Agotado en el 100 % exacto y a Excedido por encima. Se compara antes de redondear el porcentaje para mostrarlo.
+- RN-025. Solo una suscripción activa admite un pago nuevo para su vencimiento pendiente. Si falta la fecha heredada o ya quedó cubierta, el titular puede indicar expresamente un nuevo mes posterior a los pagos activos heredados. El calendario documentado de un pago vigente permanece protegido. Se mantiene el importe real del movimiento aunque cambie el precio. Pausar y cancelar conservan el historial.
+- RN-026. Se avanza uno, tres o doce meses conservando el día de referencia cuando exista. Para deshacer un vencimiento se exige el último pago vigente con fechas demostrables. Solo después puede volver a pagarse ese período.
+- RN-027. Cada pago de préstamo requiere componentes no negativos, suma positiva y cobertura individual por la deuda pendiente. Solo los intereses y costos pagados afectan al resultado.
+- RN-028. Los desembolsos con historial no admiten cambios de cuenta, capital, intereses, costos o fecha de desembolso. Los pagos vigentes impiden anular el préstamo. Una anulación conserva la operación y exige solvencia histórica.
+- RN-029. Posición neta = saldos activos e inactivos menos deuda registrada pendiente. Balance del período = ingresos menos gastos. Los precios previstos y el principal de préstamos se excluyen de ese balance.
+- RN-030. Las escrituras financieras se serializan y verifican dentro de la misma transacción. Las revisiones se condicionan a la versión leída y requieren motivo. El pago conserva la versión del contrato. Para un préstamo se comprueba además si entraron pagos, rectificaciones o anulaciones desde la consulta. Si el estado cambió se exige volver a leerlo, incluso cuando el abono parcial aún cabría en la deuda. Se protege el historial incluso cuando el registro deja de estar activo.
 
 ## Lectura financiera de una operación
 
-En un gasto se almacena el importe positivo en céntimos y la categoría de tipo GASTO determina su signo en el saldo. Un presupuesto registra un límite de planificación: el esquema comprueba categoría y período, y el control de ejecución frente al límite queda para la aplicación. En un préstamo, un pago de 400 céntimos de capital, 30 de interés y 10 de costos reduce la cuenta en 440 y genera 40 de gasto financiero. El caso FI-09 comprueba esa separación. [Matriz de pruebas](07-Pruebas.md)
+En un gasto se almacena el importe positivo en céntimos y la categoría de tipo GASTO determina su signo en el saldo. Un presupuesto registra un límite de planificación: el esquema comprueba categoría y período, y la aplicación calcula consumo y excedentes. En un préstamo, un pago de 400 céntimos de capital, 30 de interés y 10 de costos reduce la cuenta en 440 y genera 40 de gasto financiero. El caso FI-09 comprueba esa separación. [Matriz de pruebas](07-Pruebas.md)

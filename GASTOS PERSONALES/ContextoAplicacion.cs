@@ -59,11 +59,35 @@ namespace GASTOS_PERSONALES
             {
                 if (s != MainForm || !servicio.SesionActiva) return;
                 var principal = new FrmPrincipal(servicio.SesionActual);
+                var plan = new PlanService(new PlanRepository(fabrica), servicio);
+                principal.Conectar(plan);
                 principal.AbrirFinanzas += modulo =>
                 {
                     if (principal != MainForm || !servicio.SesionActiva) return;
-                    using (var ventana = new FrmFinanzas(fabrica, servicio, modulo))
-                        ventana.ShowDialog(principal);
+                    try
+                    {
+                        Form ventana;
+                        switch (modulo)
+                        {
+                            case "Presupuestos":
+                            case "Suscripciones":
+                            case "Préstamos":
+                                ventana = new FrmPlan(plan, modulo);
+                                break;
+                            case "Reportes":
+                                ventana = new FrmReportes(plan);
+                                break;
+                            default:
+                                ventana = new FrmFinanzas(fabrica, servicio, modulo);
+                                break;
+                        }
+                        using (ventana) ventana.ShowDialog(principal);
+                    }
+                    catch (Exception)
+                    {
+                        MessageBox.Show(principal, "No se pudo abrir el módulo. Vuelve a intentarlo.", modulo);
+                    }
+                    finally { principal.ActualizarInicio(); }
                 };
                 principal.SalirDeSesion += (origen, args) => MostrarLogin(string.Empty);
                 Cambiar(principal);

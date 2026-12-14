@@ -33,12 +33,21 @@ namespace GastosPersonales.DATA.Repositories
         internal static void Aplicar(ConexionSQLite fabrica, int usuario, long id, long version,
             string motivo, bool movimiento, Movimiento m, Transferencia t)
         {
+            using (var db = fabrica.Abrir())
+            using (var tx = db.BeginTransaction(IsolationLevel.Serializable))
+            {
+                Aplicar(db,tx,usuario,id,version,motivo,movimiento,m,t);
+                tx.Commit();
+            }
+        }
+
+        internal static void Aplicar(SQLiteConnection db, SQLiteTransaction tx, int usuario, long id, long version,
+            string motivo, bool movimiento, Movimiento m, Transferencia t)
+        {
             motivo = MovimientoValidator.ValidarCambio(id, version, motivo);
             bool anular = m == null && t == null;
             string clave = movimiento ? "id_movimiento" : "id_transferencia";
             string tabla = movimiento ? "Movimiento" : "Transferencia";
-            using (var db = fabrica.Abrir())
-            using (var tx = db.BeginTransaction(IsolationLevel.Serializable))
             using (var cmd = new SQLiteCommand(db))
             {
                 cmd.Transaction = tx;
@@ -115,13 +124,12 @@ namespace GastosPersonales.DATA.Repositories
                     throw new InvalidOperationException("No se pudo verificar la auditoría.");
 
                 foreach (long cuenta in cuentas) Reconstruir(db, tx, usuario, cuenta);
-                tx.Commit();
             }
         }
 
         // V2 no tiene secuencia común. Exigimos solvencia incluso con todos los débitos
         // heredados del día antes de sus créditos. Las operaciones V3 siguen su secuencia.
-        private static void Reconstruir(SQLiteConnection db, SQLiteTransaction tx, int usuario, long cuenta)
+        internal static void Reconstruir(SQLiteConnection db, SQLiteTransaction tx, int usuario, long cuenta)
         {
             using (var cmd = new SQLiteCommand(db))
             {
@@ -138,10 +146,10 @@ namespace GastosPersonales.DATA.Repositories
                             CASE WHEN id_cuenta_origen=@c THEN -monto_centimos ELSE monto_centimos END
                             FROM Transferencia WHERE (id_cuenta_origen=@c OR id_cuenta_destino=@c) AND anulada=0
                         UNION ALL SELECT 'Prestamo',id_prestamo,fecha_desembolso,capital_centimos
-                            FROM Prestamo WHERE id_cuenta=@c
+                            FROM Prestamo WHERE anulado=0 AND id_cuenta=@c
                         UNION ALL SELECT 'PagoPrestamo',id_pago_prestamo,fecha_pago,
                             -capital_pagado_centimos-interes_pagado_centimos-otros_costos_centimos
-                            FROM PagoPrestamo WHERE id_cuenta=@c
+                            FROM PagoPrestamo WHERE anulado=0 AND id_cuenta=@c
                     )
                     SELECT importe,typeof(importe),secuencia FROM eventos
                     LEFT JOIN OrdenFinanciero USING(entidad,registro)
