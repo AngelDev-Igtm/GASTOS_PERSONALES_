@@ -27,12 +27,17 @@ Los cuatro proyectos apuntan a .NET Framework 4.8. DATA usa [System.Data.SQLite.
 
 ## Obtener el código
 
-1. Comprueba que tu cuenta de GitHub tenga permiso de lectura en el [repositorio](https://github.com/AngelDev-Igtm/GASTOS-PERSONALES).
-2. En Visual Studio elige **Clonar un repositorio** y usa la URL del proyecto. Si prefieres Git, ejecuta lo siguiente desde la carpeta donde quieras crear la copia.
+1. En la página de GitHub del repositorio que estás consultando, selecciona **Code → HTTPS** y copia la URL de clonación. Si el repositorio es privado, necesitas permiso de lectura. Usa la URL sin credenciales.
+2. En Visual Studio elige **Clonar un repositorio** y pega esa URL. Si prefieres Git, abre PowerShell en una carpeta donde aún no exista el directorio `FINANCE` y ejecuta el bloque siguiente.
 
 ```powershell
-git clone https://github.com/AngelDev-Igtm/GASTOS-PERSONALES.git
-Set-Location -LiteralPath '.\GASTOS-PERSONALES'
+$repositorio = Read-Host 'Pega la URL HTTPS de GitHub'
+if ($repositorio -notmatch '^https://github\.com/[a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+$') {
+    throw 'Copia la URL HTTPS desde el menú Code de GitHub.'
+}
+git clone $repositorio FINANCE
+if ($LASTEXITCODE -ne 0) { throw 'No se pudo clonar el repositorio.' }
+Set-Location -LiteralPath '.\FINANCE'
 ```
 
 3. Comprueba que la raíz contenga [GASTOS PERSONALES.slnx](../GASTOS%20PERSONALES.slnx), los cuatro proyectos y la carpeta [database](../database/). Mantén esta estructura. Las referencias usan rutas relativas.

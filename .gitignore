@@ -366,9 +366,17 @@ FodyWeavers.xsd
 *.db
 *.sqlite
 *.sqlite3
+*.db3
 *-wal
 *-shm
+# Incluye *.sqlite3-journal y los diarios de las demás extensiones.
 *-journal
+
+# Original de recuperación, comprobante y bloqueos de FINANCE
+*.db.original-*
+*.db.recuperacion
+*.db.init.lock
+*.db.instancia
 
 # Proyectos locales DB Browser
 *.sqbpro
@@ -376,6 +384,10 @@ FodyWeavers.xsd
 # Copias de seguridad
 [Bb]ackups/
 *.bak
+*.backup
+
+# Evidencias de pruebas, incluso fuera de TestResults
+*.trx
 
 # Configuraciones privadas
 .env

@@ -40,22 +40,27 @@ Los cuatro proyectos compilaron en las cuatro configuraciones con MSBuild de Vis
 
 | Configuración | Originales | Nuevas | Fallidas | Omitidas | Evidencia local |
 |---|---:|---:|---:|---:|---|
-| Debug x86 | 76/76 | 4/4 | 0 | 0 | [TRX](../TestResults/verificado-dia2-Debug-x86.trx) |
-| Debug x64 | 76/76 | 4/4 | 0 | 0 | [TRX](../TestResults/verificado-dia2-Debug-x64.trx) |
-| Release x86 | 76/76 | 4/4 | 0 | 0 | [TRX](../TestResults/verificado-dia2-Release-x86.trx) |
-| Release x64 | 76/76 | 4/4 | 0 | 0 | [TRX](../TestResults/verificado-dia2-Release-x64.trx) |
+| Debug x86 | 76/76 | 4/4 | 0 | 0 | `verificado-dia2-Debug-x86.trx` |
+| Debug x64 | 76/76 | 4/4 | 0 | 0 | `verificado-dia2-Debug-x64.trx` |
+| Release x86 | 76/76 | 4/4 | 0 | 0 | `verificado-dia2-Release-x86.trx` |
+| Release x64 | 76/76 | 4/4 | 0 | 0 | `verificado-dia2-Release-x64.trx` |
 
 El diagnóstico del ejecutable detectó SQLite 3.46.1, esquema 2 y claves foráneas activas en los cuatro procesos. Las pruebas adicionales cubren el ciclo real con reapertura y cierre confirmado, la denegación de acceso a Principal sin sesión, los límites Unicode del nombre y una fecha de creación incompatible. El recorrido STA usa una base temporal propia, pulsa los controles y comprueba también la eliminación de la contraseña después del rechazo.
 
 ### Incidencia de temporización
 
-Dos intentos previos de x86 terminaron en 79/80 por el plazo global de 60 segundos del recorrido STA: [Debug, paso 6](../TestResults/cierre-dia2-Debug-x86.trx) y [Release, paso 2](../TestResults/cierre-dia2-final-Release-x86.trx). Se conservaron ambos resultados. En la prueba se añadieron tiempos de transición y estado de la ventana para diagnóstico. Las aserciones, el número de casos y el plazo se mantuvieron. El [ensayo aislado](../TestResults/diagnostico-navegacion-release-x86.trx) completó el recorrido en unos 45 segundos. La matriz final aprobó con la instrumentación. La causa última de la variación temporal no está demostrada; si se repite, revisar la transición registrada antes de atribuirla al almacenamiento o a la autenticación.
+Dos intentos previos de x86 terminaron con 79 de 80 pruebas aprobadas al alcanzar el límite global de 60 segundos del recorrido STA. Se conservaron ambos resultados.
 
-Los TRX son evidencias locales ignoradas por Git. Los enlaces estarán disponibles en este equipo mientras se conserven los archivos. El comando reproducible del README usa otro nombre para proteger estas evidencias.
+- Debug x86 alcanzó el límite en el paso 6 (`cierre-dia2-Debug-x86.trx`).
+- Release x86 alcanzó el límite en el paso 2 (`cierre-dia2-final-Release-x86.trx`).
+
+En la prueba se añadieron tiempos de transición y el estado de la ventana para el diagnóstico. Se mantuvieron las aserciones, el número de casos y el plazo. El ensayo aislado (`diagnostico-navegacion-release-x86.trx`) completó el recorrido en unos 45 segundos. La matriz final aprobó con la instrumentación. La causa última de la variación temporal no está demostrada. Si se repite, conviene revisar la transición registrada antes de atribuirla al almacenamiento o a la autenticación.
+
+Los nombres identifican evidencias locales de `TestResults` excluidas de Git. El [procedimiento de pruebas](15-ManualDeInstalacion.md#compilar-y-ejecutar-las-pruebas) genera un nombre distinto en cada ejecución para conservar los resultados anteriores.
 
 ## Diseño y usabilidad
 
-Se conservan los iconos del autor, los textos de registro y la paleta. El botón de acción recibe Enter, Tab recorre los campos y el área de respuesta queda separada de FINANCE. El menú presenta ocho opciones futuras con texto #94A3B8 sobre #1E293B. La verificación en ejecución confirmó que están habilitadas y usan esos colores. La relación de luminancia calculada es 5,71:1 en estado normal.
+Se conservan los iconos integrados en el proyecto, los textos de registro y la paleta. El botón de acción recibe Enter, Tab recorre los campos y el área de respuesta queda separada de FINANCE. El menú presenta ocho opciones futuras con texto #94A3B8 sobre #1E293B. La verificación en ejecución confirmó que están habilitadas y usan esos colores. La relación de luminancia calculada es 5,71:1 en estado normal.
 
 En la etapa visual se midieron los tamaños de cliente a 96 DPI: 520 × 530, 520 × 470 y 1280 × 800. También se ejercitaron factores geométricos de 1,25 y 1,50 sin solapamientos entre hermanos ni controles fuera de sus contenedores. Son simulaciones de geometría; la legibilidad con escalado nativo de Windows a 120 y 144 DPI sigue pendiente. Visual Studio 2026 confirmó la apertura de las tres vistas de diseño y su documento activo. La inspección geométrica se hizo en ejecución.
 

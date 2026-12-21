@@ -114,7 +114,7 @@ Los importes se procesan con `decimal` en C# y se guardan en céntimos enteros. 
 | Debug | 190 de 190 | 190 de 190 |
 | Release | 190 de 190 | 190 de 190 |
 
-**190 casos distintos y 760 ejecuciones aprobadas**, sin fallos ni omisiones en la matriz final. El propietario confirmó por separado las pruebas manuales y las regresiones del panel de Inicio. Los archivos TRX se conservan en el equipo de desarrollo. Los enlaces a esas evidencias en el [informe del día 2](docs/09-CierreDia2.md) requieren la carpeta local `TestResults`, excluida del repositorio.
+**190 casos distintos y 760 ejecuciones aprobadas**, sin fallos ni omisiones en la matriz final. El propietario confirmó por separado las pruebas manuales y las regresiones del panel de Inicio. El [informe del día 2](docs/09-CierreDia2.md) identifica las evidencias históricas por nombre. Los archivos TRX se conservan localmente, fuera del repositorio.
 
 ## Documentación
 
@@ -131,7 +131,7 @@ Los importes se procesan con `decimal` en C# y se guardan en céntimos enteros. 
 - **Seguridad.** La contraseña controla el acceso a la aplicación. Quedan pendientes la auditoría especializada, la revisión del proveedor SQLite y la evaluación de cifrado y gestión de claves.
 - **Recuperación.** El mecanismo de emergencia depende del perfil de Windows y del último respaldo acreditado. Falta evaluar la recuperación en otro equipo y ante fallos físicos.
 - **Rendimiento.** Conviene medir el coste de actualizar Inicio después de cada escritura con historiales extensos.
-- **Distribución.** El proyecto tiene aceptación funcional privada. No hay instalador, descarga oficial ni publicación `v1.0.0`.
+- **Distribución.** Este portafolio presenta el código y la documentación de FINANCE. La aceptación funcional corresponde a compilaciones privadas. No hay instalador, descarga oficial ni publicación `v1.0.0`.
 
 ## Autor
 
