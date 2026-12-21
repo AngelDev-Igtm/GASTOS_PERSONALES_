@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="756" height="28" viewBox="0 0 756 28" role="img" aria-labelledby="etiquetas" fill="#fff" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13">
+  <title id="etiquetas">C# 7.3, .NET Framework 4.8, Windows Forms, esquema SQLite V5 y aceptación funcional aprobada</title>
+  <g transform="translate(0 0)">
+    <rect width="81" height="28" rx="5" fill="#1e293b"/>
+    <path fill="#6033a6" d="M38 0h38q5 0 5 5v18q0 5 -5 5h-38z"/>
+    <text x="19" y="19">C#</text>
+    <text x="59.5" y="19" font-weight="bold">7.3</text>
+  </g>
+  <g transform="translate(89 0)">
+    <rect width="167" height="28" rx="5" fill="#1e293b"/>
+    <path fill="#4b40b2" d="M123 0h39q5 0 5 5v18q0 5 -5 5h-39z"/>
+    <text x="61.5" y="19">.NET Framework</text>
+    <text x="145" y="19" font-weight="bold">4.8</text>
+  </g>
+  <g transform="translate(264 0)">
+    <rect width="139" height="28" rx="5" fill="#1e293b"/>
+    <path fill="#1259a0" d="M78 0h56q5 0 5 5v18q0 5 -5 5h-56z"/>
+    <text x="39" y="19">Windows</text>
+    <text x="108.5" y="19" font-weight="bold">Forms</text>
+  </g>
+  <g transform="translate(411 0)">
+    <rect width="160" height="28" rx="5" fill="#1e293b"/>
+    <path fill="#0d638c" d="M62 0h93q5 0 5 5v18q0 5 -5 5h-93z"/>
+    <text x="31" y="19">SQLite</text>
+    <text x="111" y="19" font-weight="bold">Esquema V5</text>
+  </g>
+  <g transform="translate(579 0)">
+    <rect width="177" height="28" rx="5" fill="#1e293b"/>
+    <path fill="#067450" d="M94 0h78q5 0 5 5v18q0 5 -5 5h-78z"/>
+    <text x="47" y="19">Aceptación</text>
+    <text x="135.5" y="19" font-weight="bold">Aprobada</text>
+  </g>
+</svg>
