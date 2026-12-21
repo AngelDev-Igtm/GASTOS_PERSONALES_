@@ -276,10 +276,10 @@ namespace GastosPersonales.TESTS
             movimientos.Registrar(Gasto(2));
             transferencias.Registrar(Envio(1));
             Ejecutar(System.IO.File.ReadAllText(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "database","verify.sql")));
-            Assert.AreEqual("17", Valor("SELECT count(*) FROM sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*'"));
+            Assert.AreEqual("19", Valor("SELECT count(*) FROM sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*'"));
             Assert.AreEqual("12", Valor("SELECT count(*) FROM sqlite_schema WHERE type='index' AND sql IS NOT NULL"));
-            Assert.AreEqual("5", Valor("SELECT count(*) FROM sqlite_schema WHERE type='view'"));
-            Assert.AreEqual("65", Valor("SELECT count(*) FROM sqlite_schema WHERE type='trigger'"));
+            Assert.AreEqual("7", Valor("SELECT count(*) FROM sqlite_schema WHERE type='view'"));
+            Assert.AreEqual("82", Valor("SELECT count(*) FROM sqlite_schema WHERE type='trigger'"));
             Assert.AreEqual("0", Valor("SELECT count(*) FROM pragma_foreign_key_check"));
         }
 

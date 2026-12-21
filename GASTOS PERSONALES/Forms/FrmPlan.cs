@@ -44,13 +44,18 @@ namespace GASTOS_PERSONALES.Forms
             var acciones=Barra();
             acciones.Controls.Add(Boton(EsPago?"Registrar pago":"Nuevo",Nuevo,true));
             acciones.Controls.Add(Boton(EsPago?"Rectificar":"Editar",()=>Editar(Seleccion())));
-            acciones.Controls.Add(Boton(EsPago || modulo=="Préstamos"?"Anular":"Eliminar",Retirar));
+            if (EsPago || modulo=="Préstamos") acciones.Controls.Add(Boton("Anular",()=>Retirar(false)));
+            acciones.Controls.Add(Boton("Eliminar",()=>Retirar(true)));
             if (!EsPago && !EsTope)
             {
                 acciones.Controls.Add(Boton("Registrar pago",()=>NuevoPago(Seleccion())));
                 acciones.Controls.Add(Boton("Pagos",()=>
                 {
-                    using (var pagos=new FrmPlan(servicio,modulo,Seleccion().Id)) pagos.ShowDialog(this);
+                    using (var pagos=new FrmPlan(servicio,modulo,Seleccion().Id))
+                    {
+                        pagos.CambioConfirmado+=CambioConfirmado;
+                        pagos.ShowDialog(this);
+                    }
                     Cargar();
                 }));
                 if (EsServicio)
@@ -62,7 +67,7 @@ namespace GASTOS_PERSONALES.Forms
             }
             acciones.Controls.Add(Boton("Ver detalles",()=>
                 Detalle(this,Text,string.Join("\r\n",tabla.Columns.Cast<DataGridViewColumn>().Where(c=>c.Visible)
-                    .Select(c=>c.HeaderText+"   "+(tabla.CurrentRow?.Cells[c.Index].FormattedValue ?? "—"))))));
+                    .Select(c=>c.HeaderText+"   "+(tabla.CurrentRow?.Cells[c.Index].Value is bool b ? (b?"Sí":"No") : tabla.CurrentRow?.Cells[c.Index].FormattedValue ?? "—"))))));
             acciones.Controls.Add(Boton("Historial",()=>Detalle(this,"Revisiones",servicio.Historial(Seleccion()))));
             estado.Dock=DockStyle.Bottom;
             estado.Padding=new Padding(4,8,4,4);
@@ -189,12 +194,11 @@ namespace GASTOS_PERSONALES.Forms
             Abrir(valor,valor.Id==0?"Registrar":"Rectificar",()=>servicio.Guardar(valor),false);
         }
 
-        private void Retirar()
+        private void Retirar(bool eliminar)
         {
             var valor=Seleccion();
-            if (valor is Suscripcion s && s.Pagos>0)
-                throw new InvalidOperationException("Hay historial de pagos. Usa Cancelar servicio.");
-            Abrir(valor,EsPago || modulo=="Préstamos"?"Anular":"Eliminar",()=>servicio.Retirar(valor),true);
+            if (eliminar) Abrir(valor,"Eliminar",()=>servicio.Eliminar(valor),true);
+            else Abrir(valor,"Anular",()=>servicio.Retirar(valor),true);
         }
 
         private void Estado(string nuevo)
@@ -203,10 +207,13 @@ namespace GASTOS_PERSONALES.Forms
             Abrir(s,"Cambiar a "+nuevo,()=>servicio.CambiarEstado(s,nuevo),true);
         }
 
+        internal event Action CambioConfirmado;
+
         private void Abrir(RegistroPlan valor,string accion,Action guardar,bool motivo)
         {
             using (var f=new EditorPlan(datos,valor,accion,guardar,motivo))
                 if (f.ShowDialog(this)!=DialogResult.OK) return;
+            CambioConfirmado?.Invoke();
             try { Cargar(); }
             catch (Exception)
             {

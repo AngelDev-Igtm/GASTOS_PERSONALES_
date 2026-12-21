@@ -21,7 +21,7 @@ Un rechazo de credenciales permite volver a intentar después de una espera brev
 ## Corregir un error
 
 1. Usa Buscar para localizar el ID o parte del nombre o la descripción. Selecciona estado y filtros y pulsa **Actualizar listado**. **Limpiar filtros** recupera el conjunto completo. Actualizar abandona la edición en curso.
-2. Selecciona la fila y pulsa **Ver detalles** o **Ver historial**. En el historial las cantidades con sufijo centimos se expresan en céntimos. Las horas de revisión están en UTC.
+2. Selecciona la fila y pulsa **Ver detalles** o **Ver historial**. En el historial los importes monetarios se presentan en soles. Las horas de revisión están en UTC.
 3. Para corregir, pulsa **Editar**. Cambia los campos necesarios, escribe el motivo en el editor y revisa la operación anterior y la propuesta antes de confirmar. **Nuevo** cancela la edición. Si el registro cambió en otra ventana, actualiza y vuelve a examinarlo.
 4. Para anular, selecciona directamente la fila vigente, introduce el motivo y pulsa **Anular**. La acción es definitiva. Si hubo un error, revisa el historial antes de registrar una nueva operación. Los pagos vinculados deben corregirse desde **Suscripciones → Pagos**.
 5. Para recuperar un catálogo selecciona **Inactivos** y pulsa **Reactivar**. **Eliminar** es permanente y requiere ausencia de referencias, incluso antiguas. El tipo de categoría permanece fijo. Para corregir una clasificación crea una categoría del tipo correcto.
@@ -56,7 +56,7 @@ Introduce fechas como `2026-02-28` e importes en soles como `125.50` o `125,50`,
 1. En **Nuevo** escribe el nombre, elige categoría de gasto y frecuencia mensual, trimestral o anual, e indica el próximo vencimiento. El precio es opcional.
 2. Selecciona el servicio y pulsa **Registrar pago**. Comprueba período, importe real, cuenta, método y fecha. Confirma una vez. El sistema registra el gasto y actualiza el calendario. No registres otro gasto desde Movimientos.
 3. En **Pagos** selecciona la fila y usa **Rectificar** para corregir importe, fecha, cuenta o método. Para liberar un período usa **Anular** sobre el último pago con vencimiento acreditado. Si hay pagos posteriores, revísalos antes. Los pagos antiguos sin fechas acreditadas no permiten reconstruirlas por suposición.
-4. **Pausar** detiene nuevos pagos. **Reactivar** habilita el servicio pausado. **Cancelar servicio** es definitivo. **Eliminar** solo está disponible como operación válida sin historial de pagos. Cambiar el precio de referencia no cambia lo ya pagado. No hay cobros automáticos.
+4. **Pausar** detiene nuevos pagos. **Reactivar** habilita el servicio pausado. **Cancelar servicio** es definitivo. **Eliminar** requiere haber retirado primero todos los pagos operativos. Cambiar el precio de referencia no cambia lo ya pagado. No hay cobros automáticos.
 5. Si Inicio indica **Confirmar fecha** en un servicio heredado, comprueba si falta el vencimiento o si la fecha guardada corresponde a un período ya pagado. Desde **Editar** indica el próximo vencimiento que puedas acreditar en un mes posterior al último período vigente. Justifica y confirma el cambio. Si desconoces la fecha, deja el servicio pendiente. Por ejemplo, si ya se pagó enero y el próximo vencimiento confirmado es el 20 de febrero, escribe la fecha de febrero. Una vez corregida, la fecha queda protegida mientras haya pagos vigentes. Esta operación conserva los datos históricos.
 6. Si aparece «El registro cambió de versión», cierra el editor y pulsa **Actualizar**. Comprueba el precio y el historial. Si el período ya figura pagado, evita volver a cobrarlo. Si sigue pendiente, confirma el importe real en un editor nuevo.
 
@@ -65,7 +65,7 @@ Introduce fechas como `2026-02-28` e importes en soles como `125.50` o `125,50`,
 1. En **Nuevo** indica entidad, cuenta receptora, capital, interés total, otros costos, fecha de desembolso, cuotas y vencimiento opcional. El desembolso aumenta el saldo y la deuda. Evita introducir un ingreso adicional.
 2. **Registrar pago** requiere cuenta, método, fecha y desglose del capital, interés y otros costos efectivamente pagados. Deja en cero los componentes que no correspondan. Al menos uno debe ser positivo y ninguno puede superar su pendiente.
 3. Consulta el desglose desplazando la tabla o con **Ver detalles**. Al llegar la deuda a cero, el estado cambia a Liquidado. Las cuotas son informativas. El programa no calcula una tasa ni reparte el contrato en cuotas individuales.
-4. **Pagos** permite rectificar o anular conservando evidencia. Con historial de pagos se bloquean los campos financieros del contrato. Para anular el desembolso se requiere ausencia de pagos vigentes y fondos suficientes en cada punto de la historia.
+4. **Pagos** permite rectificar, anular o eliminar conservando evidencia. Con historial de pagos se bloquean los campos financieros del contrato. Para anular el desembolso se requiere ausencia de pagos vigentes y fondos suficientes en cada punto de la historia.
 5. Cuando se indique que los pagos cambiaron, vuelve al listado y actualiza la deuda. Revisa el último abono y el saldo. Si todavía corresponde otro pago, abre un editor nuevo y confirma los componentes por separado.
 
 ### Reportes
@@ -74,3 +74,28 @@ Introduce fechas como `2026-02-28` e importes en soles como `125.50` o `125,50`,
 2. Usa los filtros habilitados de cuenta, categoría, tipo y estado. Pulsa **Actualizar**. Para volver al alcance inicial del reporte pulsa **Limpiar filtros**.
 3. Los totales monetarios excluyen anulaciones incluso al mostrarlas. Presupuestos considera meses completos, Suscripciones filtra por el próximo vencimiento y Préstamos por fecha del desembolso, con deuda **actual**. Los dos informes de pagos usan la fecha de pago.
 4. Para conciliar con Inicio, elige Ingresos y gastos, marca el mismo mes y deja todas las cuentas y categorías. Una transferencia cambia la distribución de fondos. En los resultados de préstamos solo figuran intereses y costos ya pagados. «Costos financieros» identifica importes sin categoría propia.
+
+## Cambios del día 5
+
+### Confirmar, cancelar y eliminar
+
+- **Registrar** propone un alta. **Editar** carga la fila y cambia el botón principal a **Guardar cambios**. **Cancelar** abandona el editor en Finanzas. En planificación usa **Volver** o Escape. Responder **No** en una confirmación conserva los datos originales.
+- Si falta saldo, revisa el importe disponible, el solicitado y la fecha de la operación. Una corrección puede dejar un descubierto en otra fecha aunque hoy exista saldo. La aplicación vuelve a validar al confirmar.
+- **Anular** conserva la fila e invalida su efecto. **Eliminar** retira la fila operativa de forma permanente y conserva la auditoría. Introduce el motivo, comprueba la cuenta y el importe y confirma solo una vez. Al eliminar un gasto activo de S/ 100 con saldo restante de S/ 400 deben quedar S/ 500. Si el gasto ya estaba anulado, eliminarlo no vuelve a sumar S/ 100.
+- Eliminar un ingreso o un préstamo resta los fondos recibidos. Eliminar una transferencia revierte ambas cuentas. Si el destino ya gastó el dinero, revisa primero las operaciones dependientes. No registres un ingreso artificial para forzar la eliminación.
+- En **Suscripciones → Pagos** elimina primero el último pago vigente cuyo calendario esté documentado. Se retiran el enlace, el registro del pago y el gasto. Se recupera el vencimiento previo. Los pagos antiguos sin fechas acreditadas requieren revisión. Para conservar el historial operativo puedes cancelar el servicio.
+- En **Préstamos → Pagos** una eliminación vigente devuelve el dinero y repone la deuda por componente. Resuelve todos los pagos, incluidos los anulados, antes de eliminar el contrato. Si la lista cambió, pulsa **Actualizar** y elige de nuevo la fila.
+- Los catálogos con referencias protegidas pueden mantenerse inactivos. Solo se retiran cuentas sin saldo ni dependencias. Los presupuestos conservan una revisión de su retirada.
+- Cierra el módulo para actualizar Inicio. Abre Reportes o usa **Actualizar** con los mismos filtros. Si la pantalla no pudo recargarse, comprueba la operación antes de repetirla.
+
+### Configuración
+
+La pantalla identifica al titular, el inicio de sesión y las versiones de la aplicación y del esquema. Para cambiar la contraseña escribe la vigente, la nueva y su confirmación. La nueva debe ser diferente y tener de 15 a 128 unidades UTF-16. La casilla de visualización afecta a los cuatro campos. Oculta las claves antes de compartir pantalla. Tras el cambio vuelve a iniciar sesión.
+
+Para **Crear respaldo** o **Restaurar respaldo** sigue el [procedimiento de seguridad y recuperación](15-ManualDeInstalacion.md). No hay recuperación de la contraseña olvidada. El archivo conserva información financiera en claro.
+
+### Aceptación aislada y emergencia
+
+Para ensayar, elige **Probar-FINANCE.cmd** en la carpeta de la arquitectura. Comprueba el título PRUEBAS y usa únicamente datos inventados. El perfil se conserva entre ejecuciones. Cierra una arquitectura antes de abrir la otra. Las copias de ensayo deben permanecer en `%LOCALAPPDATA%\FINANCE-Pruebas-V5\Backups`.
+
+Crea una copia manual después de registrar la cuenta y después de cada cambio de contraseña. Solo la última copia acreditada sirve para la emergencia local. Si se detecta daño físico antes del acceso, acepta recuperar únicamente si puedes identificar esa copia. Indica el usuario y la contraseña. Después vuelve a iniciar sesión. Consulta los [límites y pasos de recuperación](15-ManualDeInstalacion.md) antes de intervenir.

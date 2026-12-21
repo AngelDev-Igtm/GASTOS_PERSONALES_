@@ -7,6 +7,7 @@ namespace GastosPersonales.CORE.Interfaces
     public interface IMovimientoRepository
     {
         void Rectificar(int usuario, long id, long version, Movimiento nuevo, string motivo);
+        void Eliminar(int usuario, long id, long version, string motivo);
         void Anular(int usuario, long id, long version, string motivo);
         List<string> Historial(int usuario, long id);
         long Registrar(Movimiento movimiento);

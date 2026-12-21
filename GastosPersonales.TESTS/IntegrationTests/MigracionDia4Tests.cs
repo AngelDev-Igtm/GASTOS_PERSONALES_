@@ -59,7 +59,7 @@ namespace GastosPersonales.TESTS
                 }
                 using (var db=e.Fabrica.Abrir())
                 {
-                    Assert.AreEqual("4",Valor(db,"PRAGMA user_version"));
+                    Assert.AreEqual("5",Valor(db,"PRAGMA user_version"));
                     Assert.AreEqual("1",Valor(db,"SELECT count(*) FROM RegistroServicio WHERE id_movimiento=41 AND vencimiento IS NULL"));
                     Assert.AreEqual("0",Valor(db,"SELECT count(*) FROM pragma_foreign_key_check"));
                     Ejecutar(db,Sql("verify"));

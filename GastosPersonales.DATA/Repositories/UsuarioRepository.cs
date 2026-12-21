@@ -8,7 +8,7 @@ using System.Data.SQLite;
 
 namespace GastosPersonales.DATA.Repositories
 {
-    public class UsuarioRepository : IUsuarioRepository
+    public class UsuarioRepository : IUsuarioRepository, IActualizacionCredenciales
     {
         private readonly ConexionSQLite _conexion;
         public UsuarioRepository(ConexionSQLite conexion)
@@ -58,6 +58,31 @@ namespace GastosPersonales.DATA.Repositories
                 }
             }
         }
+        public void Cambiar(Usuario vigente, Usuario nuevo)
+        {
+            using (var db = _conexion.Abrir())
+            using (var tx = db.BeginTransaction())
+            using (var cmd = db.CreateCommand())
+            {
+                cmd.Transaction = tx;
+                cmd.CommandText = @"UPDATE Usuario SET password_hash=@hash,password_salt=@salt,iteraciones=@i
+                    WHERE id_usuario=1 AND nombre_usuario=@nombre AND estado=1
+                    AND password_hash=@previo AND password_salt=@anterior AND iteraciones=@antes";
+                cmd.Parameters.AddWithValue("@hash", nuevo.password_hash);
+                cmd.Parameters.AddWithValue("@salt", nuevo.password_salt);
+                cmd.Parameters.AddWithValue("@i", nuevo.iteraciones);
+                cmd.Parameters.AddWithValue("@nombre", vigente.nombre_usuario);
+                cmd.Parameters.AddWithValue("@previo", vigente.password_hash);
+                cmd.Parameters.AddWithValue("@anterior", vigente.password_salt);
+                cmd.Parameters.AddWithValue("@antes", vigente.iteraciones);
+                if (cmd.ExecuteNonQuery()!=1)
+                    throw new InvalidOperationException("La cuenta ha cambiado. Vuelve a iniciar sesión.");
+                // Ante interrupción es más seguro perder la acreditación que conservar la clave anterior.
+                new InicializadorBaseDatos(_conexion).RevocarSello();
+                tx.Commit();
+            }
+        }
+
         public bool ExisteUsuario()
         {
             using (SQLiteConnection db = _conexion.Abrir())

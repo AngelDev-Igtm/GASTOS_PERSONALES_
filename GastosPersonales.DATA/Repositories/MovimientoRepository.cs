@@ -25,6 +25,9 @@ namespace GastosPersonales.DATA.Repositories
             RectificacionFinanciera.Aplicar(_conexion, usuario, id, version, motivo, true, nuevo, null);
         }
 
+        public void Eliminar(int usuario, long id, long version, string motivo) =>
+            new PlanRepository(_conexion).EliminarOperacion(usuario, true, id, version, motivo);
+
         public void Anular(int usuario, long id, long version, string motivo) =>
             RectificacionFinanciera.Aplicar(_conexion, usuario, id, version, motivo, true, null, null);
 
@@ -37,7 +40,7 @@ namespace GastosPersonales.DATA.Repositories
             using (var tx = db.BeginTransaction(IsolationLevel.Serializable))
             {
                 long id = Registrar(db, tx, movimiento);
-                tx.Commit();
+                PrevalidacionFinanciera.Finalizar(tx);
                 return id;
             }
         }
@@ -73,7 +76,7 @@ namespace GastosPersonales.DATA.Repositories
 
                 if (movimiento.Tipo == "GASTO" && monto > saldo)
                 {
-                    throw new InvalidOperationException("Saldo insuficiente para registrar el gasto.");
+                    throw PrevalidacionFinanciera.Insuficiente(saldo,monto);
                 }
 
                 long saldoEsperado = movimiento.Tipo == "INGRESO" ? checked(saldo + monto) : checked(saldo - monto);
@@ -92,6 +95,7 @@ namespace GastosPersonales.DATA.Repositories
                     cmd.CommandText = @"
                         INSERT INTO Movimiento
                         (
+                            id_movimiento,
                             id_usuario,
                             id_cuenta,
                             id_categoria,
@@ -103,6 +107,7 @@ namespace GastosPersonales.DATA.Repositories
                         )
                         VALUES
                         (
+                            (SELECT coalesce(max(id_movimiento),0)+1 FROM IdentidadFinanciera),
                             @idUsuario,
                             @idCuenta,
                             @idCategoria,

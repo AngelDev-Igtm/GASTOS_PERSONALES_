@@ -74,7 +74,7 @@ namespace GastosPersonales.DATA.Repositories
                     d.capital_pendiente_centimos,d.interes_pendiente_centimos,d.otros_pendientes_centimos,
                     coalesce(t.revision,0),typeof(d.total_pendiente_centimos)
                     FROM Prestamo p JOIN Cuenta c USING(id_cuenta) LEFT JOIN VW_DeudaPendiente d USING(id_prestamo)
-                    LEFT JOIN (SELECT id_prestamo,sum(1+version) revision FROM PagoPrestamo GROUP BY id_prestamo) t USING(id_prestamo)
+                    LEFT JOIN VW_RevisionAbonos t USING(id_prestamo)
                     WHERE p.id_usuario=@u ORDER BY p.fecha_vencimiento",r=>
             {
                 bool anulado=r.GetInt64(11)!=0;

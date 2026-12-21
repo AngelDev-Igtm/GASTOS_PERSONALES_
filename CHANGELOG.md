@@ -2,11 +2,37 @@
 
 ## Unreleased
 
+### 20 de diciembre de 2026 · Cierre administrativo del día 5
+
+- El propietario aprobó las pruebas manuales de FINANCE y las regresiones funcionales de Inicio. La candidata evaluada fue AceptacionDia5-03.
+- Se cotejaron los cuatro TRX finales. Los mismos 190 casos pasaron en Debug y Release para x86 y x64, con 760 resultados aprobados y ninguna omisión.
+- Permanecen abiertos los [riesgos y límites del cierre](docs/13-CierreDia5.md), incluida la auditoría especializada. La entrega permanece privada, sin etiqueta ni publicación oficial.
+
+### Día 5 · Indicadores de Inicio
+
+- FrmFinanzas y FrmPlan notifican las escrituras confirmadas a Inicio, incluidos los cambios desde la ventana secundaria de pagos. Se mantiene la nueva lectura al regresar. No cambian las vistas, la moneda ni el período del flujo.
+- Se añadieron tres ciclos financieros independientes y una prueba con botones y confirmaciones modales. El propietario confirmó la aprobación de las regresiones BUG-003 a BUG-006.
+
+### Día 5 · Estabilización para aceptación privada
+
+- Se añadió `--pruebas` con base y copias separadas, título de ensayo y restricción de directorio para las copias.
+- FINANCE reserva cada perfil hasta salir. El sistema operativo libera la reserva al terminar el proceso.
+- El último respaldo manual verificado queda vinculado a la ruta y al usuario de Windows mediante un comprobante local protegido por DPAPI. El cambio de contraseña lo revoca. La recuperación por daño físico exige autenticación, conserva el original, intenta revertir un fallo posterior y vuelve al acceso.
+- Cinco regresiones adicionales cubren procedencia, reversión, cambio de clave, aislamiento y exclusión entre procesos. Se conserva SQLite V5 y el proveedor existente.
+
+### Día 5 · Candidata local del 19 de diciembre de 2026
+
+- Se verifica la operación antes de confirmar y se repiten los controles dentro de la escritura. Se distinguen eliminación permanente, anulación y desactivación.
+- SQLite V5 separa las identidades de la auditoría de las operaciones activas. Mantiene los vínculos protegidos, conserva las revisiones al retirar filas y evita reutilizar identificadores.
+- Configuración incorpora cambio de contraseña, creación de copias privadas y restauración con copia preventiva, migración en un área temporal y recuperación ante fallo.
+- Reportes reutiliza la primera consulta al abrir. Las grillas financieras ajustan el tamaño según las celdas visibles. El diagnóstico de la candidata usa un perfil temporal.
+- Se amplían las [pruebas](docs/14-PruebasFinales.md) de 163 a 180 casos. Las cuatro configuraciones suman 720 ejecuciones aprobadas. Véanse las [condiciones pendientes](docs/13-CierreDia5.md) y el [procedimiento local](docs/15-ManualDeInstalacion.md).
+
 ### Día 4 · Cierre administrativo del 13 de diciembre de 2026
 
 - Se registran en `master` los cinco módulos, SQLite V4, las correcciones de la auditoría y FIL-01. El [inventario del día 4](docs/12-CierreDia4.md#archivos-de-la-intervención) comprende 30 archivos modificados y 20 nuevos.
 - Se cotejaron los cuatro TRX finales y la huella de las fuentes. Las 652 ejecuciones aprobadas corresponden a 163 casos en cada configuración. Las 90 evidencias locales incluyen intentos fallidos e interrumpidos y quedan fuera de Git.
-- Se conservan las limitaciones de calendario y los [pendientes de revisión](docs/12-CierreDia4.md#pendientes-clasificados-para-el-día-5). El día 5 sigue sin iniciar. La aceptación y cualquier publicación requieren decisión del propietario.
+- Se conservan las limitaciones de calendario y los [pendientes de revisión](docs/12-CierreDia4.md#pendientes-clasificados-para-el-día-5). El día 5 aún no había comenzado en ese cierre. La aceptación y cualquier publicación requieren decisión del propietario.
 
 ### Día 4 · Corrección final de FIL-01
 

@@ -34,6 +34,14 @@ namespace GastosPersonales.CORE.Services
             throw new ArgumentException("Entidad desconocida.");
         }
 
+        public void Eliminar(RegistroPlan valor)
+        {
+            if (valor == null || valor.Id <= 0) throw new ArgumentException("Selecciona un registro.");
+            PlanValidator.Motivo(valor.Motivo);
+            if (valor is Presupuesto || valor is Suscripcion) repo.Retirar(Titular,valor);
+            else repo.Eliminar(Titular,valor);
+        }
+
         public void Retirar(RegistroPlan valor)
         {
             if (valor == null || valor.Id <= 0) throw new ArgumentException("Selecciona un registro.");

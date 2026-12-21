@@ -20,6 +20,18 @@ namespace GastosPersonales.DATA.Database
                 throw new ArgumentException("Se requiere un archivo.", nameof(ruta));
         }
 
+        public bool EsPrueba { get; private set; }
+
+        public static ConexionSQLite ParaPruebas() =>
+            PerfilPruebas(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+
+        internal static ConexionSQLite PerfilPruebas(string raiz)
+        {
+            string dir = Path.Combine(Absoluta(raiz), "FINANCE-Pruebas-V5");
+            return new ConexionSQLite(Path.Combine(dir, "Data", "sintetica.db"),
+                Path.Combine(dir, "Backups")) { EsPrueba = true };
+        }
+
         private static string DirectorioLocal()
         {
             string raiz = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);

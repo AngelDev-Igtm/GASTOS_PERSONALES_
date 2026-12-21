@@ -19,6 +19,7 @@ namespace GASTOS_PERSONALES.Forms
         internal static void Preparar(Form f,string titulo,int ancho=1100,int alto=680)
         {
             f.Text=titulo;
+            f.Icon=Properties.Resources.iconofinal;
             f.BackColor=Fondo;
             f.ForeColor=Texto;
             f.Font=new Font("Segoe UI",10);
@@ -38,6 +39,8 @@ namespace GASTOS_PERSONALES.Forms
         {
             var b=new Button { Text=nombre,AutoSize=true,BackColor=principal?Azul:Fondo,ForeColor=Texto,
                 FlatStyle=FlatStyle.Flat,Padding=new Padding(6,2,6,2),Cursor=Cursors.Hand };
+            if (nombre=="Eliminar") b.BackColor=Color.FromArgb(175,42,52);
+            if (nombre=="Editar" || nombre=="Rectificar") b.BackColor=Color.FromArgb(13,102,102);
             b.FlatAppearance.BorderColor=principal?Azul:Gris;
             b.Click+=(s,e)=>Proteger(b.FindForm(),accion);
             return b;
@@ -47,7 +50,10 @@ namespace GASTOS_PERSONALES.Forms
             try { accion(); }
             catch (Exception e)
             {
-                string aviso=e is InvalidOperationException || e is ArgumentException ? e.Message :
+                System.Diagnostics.Trace.TraceWarning("FINANCE · Operación rechazada · "+e.GetType().Name);
+                string aviso=(e is InvalidOperationException || e is ArgumentException) &&
+                    (e.Source=="GastosPersonales.CORE" || e.Source=="GastosPersonales.DATA" || e.Source==typeof(EstiloPlan).Assembly.GetName().Name)
+                    ? e.Message.Split('\n')[0] :
                     e is FormatException || e is OverflowException ? "Revisa fechas e importes. Usa punto o coma decimal sin separadores de miles." :
                     e is System.IO.InvalidDataException ? "Hay datos financieros incompatibles. Revisa la integridad antes de continuar." :
                     "No se pudo completar la operación. Actualiza la consulta antes de reintentar.";

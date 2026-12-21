@@ -5,6 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using GastosPersonales.DATA.Database;
+using GastosPersonales.DATA.Repositories;
+using GastosPersonales.CORE.Services;
 
 namespace GASTOS_PERSONALES
 {
@@ -13,26 +15,39 @@ namespace GASTOS_PERSONALES
         [STAThread]
         static int Main(string[] args)
         {
-            if (args.Length == 1 && args[0] == "--diagnostico-sqlite")
+            if (args.Length == 1 && (args[0] == "--diagnostico-sqlite" || args[0] == "--diagnostico-candidato"))
             {
-                try { return Diagnosticar(); }
+                try { return Diagnosticar(args[0] == "--diagnostico-candidato"); }
                 catch (Exception error)
                 {
-                    Console.Error.WriteLine("Diagnóstico SQLite: " + error.Message);
+                    Console.Error.WriteLine("No se pudo verificar SQLite. " + error.GetType().Name);
                     return 1;
                 }
             }
-            if (args.Length != 0 && args[0] == "--diagnostico-sqlite")
+            bool pruebas = args.Length == 1 && args[0] == "--pruebas";
+            if (args.Length != 0 && !pruebas)
                 return 2;
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            using (var contexto = new ContextoAplicacion(new ConexionSQLite()))
-                Application.Run(contexto);
+            try
+            {
+                var fabrica = pruebas ? ConexionSQLite.ParaPruebas() : new ConexionSQLite();
+                using (new InicializadorBaseDatos(fabrica).ReservarInstancia())
+                using (var contexto = new ContextoAplicacion(fabrica))
+                    Application.Run(contexto);
+            }
+            catch (Exception error)
+            {
+                Trace.TraceError("FINANCE · " + error.GetType().Name);
+                MessageBox.Show("No se pudo iniciar FINANCE. Comprueba si ya está abierto este perfil y revisa los permisos de almacenamiento.",
+                    pruebas ? "FINANCE · PRUEBAS" : "FINANCE", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return 1;
+            }
             return 0;
         }
 
-        private static int Diagnosticar()
+        private static int Diagnosticar(bool candidato)
         {
             string carpeta = Path.Combine(Path.GetTempPath(), "gp-diagnostico-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(carpeta);
@@ -40,6 +55,18 @@ namespace GASTOS_PERSONALES
             try
             {
                 new InicializadorBaseDatos(fabrica).Inicializar();
+                if (candidato)
+                {
+                    if (Properties.Resources.iconofinal == null) return 1;
+                    string clave = Guid.NewGuid().ToString("N");
+                    var servicio = new AutenticacionService(new UsuarioRepository(fabrica), new PasswordHasher());
+                    if (servicio.ExisteUsuario()) return 1;
+                    servicio.Registrar("Diagnóstico", clave, clave);
+                    new InicializadorBaseDatos(fabrica).Inicializar();
+                    if (!servicio.IniciarSesion("Diagnóstico", clave)) return 1;
+                    servicio.CerrarSesion();
+                    Console.WriteLine("Perfil temporal, icono, registro, reapertura y autenticación correctos.");
+                }
                 using (var db = fabrica.Abrir())
                 using (var cmd = new SQLiteCommand("SELECT sqlite_version(), " +
                     "(SELECT user_version FROM pragma_user_version), (SELECT foreign_keys FROM pragma_foreign_keys)", db))
@@ -56,7 +83,7 @@ namespace GASTOS_PERSONALES
                     string esperado = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, arquitectura, "SQLite.Interop.dll");
                     Console.WriteLine("SQLite={0} proceso={1} user_version={2} foreign_keys={3} modulo={4}",
                         motor, arquitectura, version, fk, nativo);
-                    return motor >= new Version(3, 37, 0) && version == 4 && fk == 1 &&
+                    return motor >= new Version(3, 37, 0) && version == 5 && fk == 1 &&
                         string.Equals(esperado, nativo, StringComparison.OrdinalIgnoreCase) ? 0 : 1;
                 }
             }

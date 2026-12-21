@@ -45,9 +45,55 @@ namespace GASTOS_PERSONALES
             }
             catch (Exception)
             {
-                MessageBox.Show("No se pudo abrir la base de datos. Comprueba los permisos y que no esté en uso.",
+                try
+                {
+                    if (await Task.Run(inicializador.AdmiteRecuperacion))
+                    {
+                        if (await Recuperar()) MostrarLogin("Base recuperada. Inicia sesión para continuar.");
+                        else ExitThread();
+                        return;
+                    }
+                }
+                catch (Exception error)
+                {
+                    System.Diagnostics.Trace.TraceWarning("FINANCE · Recuperación · " + error.GetType().Name);
+                }
+                MessageBox.Show("No se pudo abrir o recuperar la base. Conserva los archivos. Comprueba permisos, uso, respaldo acreditado y credenciales.",
                     "GASTOS PERSONALES", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 ExitThread();
+            }
+        }
+
+        private async Task<bool> Recuperar()
+        {
+            string titulo = fabrica.EsPrueba ? "Recuperación · PRUEBAS" : "Recuperación de FINANCE";
+            if (MessageBox.Show("Se detectó daño en la base. ¿Recuperar el último respaldo manual acreditado? " +
+                "Se conservará el archivo dañado. Los cambios posteriores al respaldo no estarán en la base recuperada.",
+                titulo, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return false;
+
+            using (var elegir = new OpenFileDialog { Filter = "Respaldo de FINANCE (*.db)|*.db",
+                InitialDirectory = fabrica.DirectorioRespaldos, DereferenceLinks = false, RestoreDirectory = true })
+            using (var datos = new Form { Text = titulo, StartPosition = FormStartPosition.CenterScreen,
+                FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
+                AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(12) })
+            {
+                if (elegir.ShowDialog() != DialogResult.OK) return false;
+                var panel = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+                datos.Controls.Add(panel);
+                var nombre = new TextBox { Width = 300 };
+                var clave = new TextBox { Width = 300, UseSystemPasswordChar = true, MaxLength = 128 };
+                var aceptar = new Button { Text = "Verificar y recuperar", AutoSize = true, DialogResult = DialogResult.OK };
+                var cancelar = new Button { Text = "Cancelar", AutoSize = true, DialogResult = DialogResult.Cancel };
+                panel.Controls.AddRange(new Control[] { new Label { Text = "Usuario", AutoSize = true }, nombre,
+                    new Label { Text = "Contraseña", AutoSize = true }, clave, aceptar, cancelar });
+                datos.CancelButton = cancelar;
+                if (datos.ShowDialog() != DialogResult.OK) return false;
+                string archivo = elegir.FileName, usuario = nombre.Text, secreto = clave.Text;
+                clave.Clear();
+                string original = await Task.Run(() => inicializador.Recuperar(archivo, usuario, secreto));
+                MessageBox.Show("Se conservó el archivo dañado en " + original, titulo);
+                return true;
             }
         }
 
@@ -69,6 +115,9 @@ namespace GASTOS_PERSONALES
                         Form ventana;
                         switch (modulo)
                         {
+                            case "Configuración":
+                                ventana = new FrmConfiguracion(servicio, inicializador);
+                                break;
                             case "Presupuestos":
                             case "Suscripciones":
                             case "Préstamos":
@@ -81,13 +130,24 @@ namespace GASTOS_PERSONALES
                                 ventana = new FrmFinanzas(fabrica, servicio, modulo);
                                 break;
                         }
-                        using (ventana) ventana.ShowDialog(principal);
+                        using (ventana)
+                        {
+                            if (ventana is FrmFinanzas finanzas)
+                                finanzas.CambioConfirmado += principal.ActualizarInicio;
+                            if (ventana is FrmPlan planes)
+                                planes.CambioConfirmado += principal.ActualizarInicio;
+                            ventana.ShowDialog(principal);
+                        }
                     }
                     catch (Exception)
                     {
                         MessageBox.Show(principal, "No se pudo abrir el módulo. Vuelve a intentarlo.", modulo);
                     }
-                    finally { principal.ActualizarInicio(); }
+                    finally
+                    {
+                        if (servicio.SesionActiva) principal.ActualizarInicio();
+                        else MostrarLogin(string.Empty);
+                    }
                 };
                 principal.SalirDeSesion += (origen, args) => MostrarLogin(string.Empty);
                 Cambiar(principal);
@@ -98,6 +158,7 @@ namespace GASTOS_PERSONALES
         private void Cambiar(Form siguiente)
         {
             var anterior = MainForm;
+            if (fabrica.EsPrueba) siguiente.Text = "PRUEBAS · " + siguiente.Text;
             MainForm = siguiente;
             siguiente.Show();
             anterior?.Close();

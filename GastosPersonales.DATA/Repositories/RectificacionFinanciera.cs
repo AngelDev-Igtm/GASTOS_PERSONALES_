@@ -12,14 +12,25 @@ namespace GastosPersonales.DATA.Repositories
 {
     internal static class RectificacionFinanciera
     {
+        // Los documentos originales siguen intactos. Solo se proyectan campos legibles.
+        internal static readonly string Antes = Resumen("anterior");
+        internal static readonly string Despues = Resumen("posterior");
+        private static string Resumen(string columna) => @"coalesce((SELECT group_concat(
+            replace(replace(j.key,'_centimos',''),'_',' ') || '  ' ||
+            CASE WHEN j.key LIKE '%_centimos' THEN 'S/ ' || (j.value/100) || '.' || printf('%02d',abs(j.value%100))
+                 WHEN j.key IN ('anulada','anulado','estado') AND j.type='integer' THEN CASE j.value WHEN 1 THEN 'Sí' ELSE 'No' END
+                 ELSE j.value END, char(13)||char(10))
+            FROM json_each("+columna+@") j WHERE j.value IS NOT NULL AND j.key NOT IN ('version','id_usuario')), 'Sin datos')";
+
         internal static List<string> Historial(ConexionSQLite fabrica, int usuario, long id, bool movimiento)
         {
             var filas = new List<string>();
             using (var db = fabrica.Abrir())
             using (var cmd = db.CreateCommand())
             {
-                cmd.CommandText = @"SELECT fecha_utc || ' UTC · Titular ' || id_usuario || ' · v' || version ||
-                    ' · ' || accion || ' · ' || motivo || char(13) || char(10) || anterior || ' → ' || posterior
+                cmd.CommandText = @"SELECT fecha_utc || ' UTC · ' || accion || ' · ' || motivo ||
+                    char(13)||char(10)||'Antes'||char(13)||char(10)||" + Antes + @"||
+                    char(13)||char(10)||'Después'||char(13)||char(10)||" + Despues + @"
                     FROM AuditoriaFinanciera WHERE id_usuario=@u AND " +
                     (movimiento ? "id_movimiento" : "id_transferencia") + "=@id ORDER BY version";
                 cmd.Parameters.AddWithValue("@u", usuario);
@@ -37,7 +48,7 @@ namespace GastosPersonales.DATA.Repositories
             using (var tx = db.BeginTransaction(IsolationLevel.Serializable))
             {
                 Aplicar(db,tx,usuario,id,version,motivo,movimiento,m,t);
-                tx.Commit();
+                PrevalidacionFinanciera.Finalizar(tx);
             }
         }
 
@@ -159,11 +170,12 @@ namespace GastosPersonales.DATA.Repositories
                     while (r.Read())
                     {
                         if (r.GetString(1) != "integer") throw new OverflowException();
+                        long previo=saldo;
                         saldo = checked(saldo + r.GetInt64(0));
                         if (saldo < 0)
                             throw new InvalidOperationException(r.IsDBNull(2)
                                 ? "No se puede garantizar el saldo histórico de operaciones anteriores a V3."
-                                : "El cambio dejaría un saldo histórico negativo.");
+                                : PrevalidacionFinanciera.Insuficiente(previo,-(decimal)r.GetInt64(0)).Message + " El cambio dejaría un saldo histórico negativo.");
                     }
                 }
                 if (saldo != ObtenerSaldo(db, tx, usuario, cuenta))

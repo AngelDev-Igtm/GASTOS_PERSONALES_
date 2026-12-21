@@ -38,14 +38,7 @@ namespace GASTOS_PERSONALES.Forms
 
         private void ModuloPendiente_Click(object sender, EventArgs e)
         {
-            var opcion = (Button)sender;
-            if (opcion != opcionConfiguracion)
-            {
-                Finanzas_Click(sender, e);
-                return;
-            }
-            MessageBox.Show(this, "Este módulo estará disponible en una próxima etapa.",
-                opcion.Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            Finanzas_Click(sender, e);
         }
 
         private void CerrarSesion_Click(object sender, EventArgs e)

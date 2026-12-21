@@ -64,7 +64,7 @@ namespace GASTOS_PERSONALES.Forms
                 var f=servicio.Leer();
                 cuenta.Items.AddRange(f.Cuentas.ToArray());
                 categoria.Items.AddRange(f.Categorias.ToArray());
-                Limpiar();
+                Limpiar(f);
             });
         }
 
@@ -74,7 +74,9 @@ namespace GASTOS_PERSONALES.Forms
             pie.Text="Filtros modificados. Pulsa Actualizar para consultar los resultados.";
         }
 
-        private void Limpiar()
+        private void Limpiar() => Limpiar(null);
+
+        private void Limpiar(InformeFinanciero inicial)
         {
             int i=informe.SelectedIndex;
             desde.Checked=hasta.Checked=false;
@@ -89,7 +91,7 @@ namespace GASTOS_PERSONALES.Forms
             else if (i==8) estado.Items.AddRange(new object[] {"Pendiente","Liquidado","Anulado"});
             else estado.Items.AddRange(new object[] {"Vigentes","Anulados"});
             estado.SelectedIndex=i==5 || i==6 || i==8?0:1;
-            Consultar();
+            Consultar(inicial);
         }
 
         private bool Estado(string valor) => estado.SelectedIndex==0 || estado.Text==valor;
@@ -100,12 +102,14 @@ namespace GASTOS_PERSONALES.Forms
             pie.Text=(filas.Count==0?"Sin registros.  ":filas.Count+" registros.  ")+totales;
         }
 
-        private void Consultar()
+        private void Consultar() => Consultar(null);
+
+        private void Consultar(InformeFinanciero inicial)
         {
             tabla.DataSource=null;
             pie.Text="";
             int i=informe.SelectedIndex;
-            var f=servicio.Leer();
+            var f=inicial ?? servicio.Leer();
             var filtro=new FiltroInforme { Desde=desde.Checked?desde.Value.Date:DateTime.MinValue,
                 Hasta=hasta.Checked?hasta.Value.Date:DateTime.MaxValue,Cuenta=(cuenta.SelectedItem as OpcionPlan)?.Id ?? 0,
                 Categoria=(categoria.SelectedItem as OpcionPlan)?.Id ?? 0,Tipo=tipo.SelectedIndex==0?null:tipo.Text,

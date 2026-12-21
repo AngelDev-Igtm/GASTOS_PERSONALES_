@@ -447,19 +447,19 @@ namespace GastosPersonales.TESTS
 
         public TestContext TestContext { get; set; }
 
-        internal static void CargarVolumen(EntornoSQLite basePrueba,long origen,long ingreso,long gasto,long metodo,DateTime hoy)
+        internal static void CargarVolumen(EntornoSQLite basePrueba,long origen,long ingreso,long gasto,long metodo,DateTime hoy,int cantidad=10000)
         {
             // Carga en bloque solo para preparar el volumen. Las escrituras de negocio
             // y su control transaccional tienen casos independientes.
             using (var db=basePrueba.Fabrica.Abrir())
                 EntornoSQLite.Ejecutar(db,@"WITH RECURSIVE numeros(n) AS (
-                    SELECT 1 UNION ALL SELECT n+1 FROM numeros WHERE n<10000)
+                    SELECT 1 UNION ALL SELECT n+1 FROM numeros WHERE n<@p5)
                 INSERT INTO Movimiento(id_usuario,id_cuenta,id_categoria,id_metodo,tipo,
                     monto_centimos,fecha,descripcion,metodo_historico)
                 SELECT 1,@p0,CASE n%2 WHEN 1 THEN @p1 ELSE @p2 END,@p3,
                     CASE n%2 WHEN 1 THEN 'INGRESO' ELSE 'GASTO' END,
                     CASE n%2 WHEN 1 THEN 2 ELSE 1 END,@p4,'Ensayo', 'Medio sintético' FROM numeros",
-                origen,ingreso,gasto,metodo,hoy.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));
+                origen,ingreso,gasto,metodo,hoy.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),cantidad);
         }
 
         [TestMethod]

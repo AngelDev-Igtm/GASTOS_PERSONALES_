@@ -13,7 +13,7 @@ using System.Text.RegularExpressions;
 
 namespace GastosPersonales.DATA.Database
 {
-    public sealed class InicializadorBaseDatos
+    public sealed partial class InicializadorBaseDatos
     {
         private readonly ConexionSQLite fabrica;
         // Puntos de observación internos para reproducir fallos y carreras en pruebas.
@@ -30,12 +30,16 @@ namespace GastosPersonales.DATA.Database
         public string Inicializar()
         {
             string ruta = fabrica.Ruta;
+            ExigirRutaLocal(ruta);
+            ExigirRutaLocal(ruta + ".init.lock");
+            ExigirRutaLocal(fabrica.DirectorioRespaldos);
             string directorio = Path.GetDirectoryName(ruta);
             Directory.CreateDirectory(directorio);
             using (new FileStream(ruta + ".init.lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
             {
                 if (!Existe(ruta))
                 {
+                    if (Existe(Sello)) throw new InvalidDataException("Falta la base de un perfil acreditado.");
                     foreach (string sufijo in new[] { "-journal", "-wal", "-shm" })
                         if (Existe(ruta + sufijo))
                             throw new InvalidDataException("La base ausente tiene archivos auxiliares.");
@@ -50,13 +54,13 @@ namespace GastosPersonales.DATA.Database
                 {
                     Ejecutar(db, "BEGIN");
                     long version = Numero(db, "PRAGMA user_version");
-                    if (version < 1 || version > 4)
+                    if (version < 1 || version > 5)
                         throw new InvalidDataException("Versión de esquema no admitida: " + version);
                     Verificar(db, (int)version);
                     if (version == 1)
                         Precondiciones(db);
                     Ejecutar(db, "COMMIT");
-                    if (version == 4)
+                    if (version == 5)
                         return null;
                 }
 
@@ -88,6 +92,7 @@ namespace GastosPersonales.DATA.Database
                 VerificarSemilla(db);
                 ActualizarV3(db);
                 ActualizarV4(db);
+                Actualizar(db, 5, "migration_004_to_005");
             }
             etapa?.Invoke("instalación verificada");
         }
@@ -114,7 +119,7 @@ namespace GastosPersonales.DATA.Database
                     // En DELETE el modo EXCLUSIVE conserva el bloqueo al terminar
                     // esta transacción. El script puede abrir su propia transacción.
                     int version = checked((int)Numero(db, "PRAGMA user_version"));
-                    if (version < 1 || version > 3)
+                    if (version < 1 || version > 4)
                         throw new InvalidDataException("El origen cambió durante el bloqueo.");
                     Verificar(db, version);
                     if (version == 1) Precondiciones(db);
@@ -133,7 +138,12 @@ namespace GastosPersonales.DATA.Database
                         ActualizarV3(db);
                         CopiaVerificada(db, 3);
                     }
-                    ActualizarV4(db);
+                    if (version < 4)
+                    {
+                        ActualizarV4(db);
+                        CopiaVerificada(db, 4);
+                    }
+                    Actualizar(db, 5, "migration_004_to_005");
                 }
                 return respaldo;
             }
@@ -179,18 +189,23 @@ namespace GastosPersonales.DATA.Database
             }
         }
 
+        private static void Transferir(SQLiteConnection origen, SQLiteConnection copia)
+        {
+            var reloj = Stopwatch.StartNew();
+            origen.BackupDatabase(copia, "main", "main", 128,
+                (src, sn, dst, dn, pages, remaining, total, retry) =>
+                {
+                    if (retry && reloj.Elapsed > TimeSpan.FromSeconds(30))
+                        throw new IOException("Tiempo de espera agotado durante el respaldo.");
+                    return true;
+                }, 50);
+        }
+
         private static void Respaldar(SQLiteConnection origen, string temporal, int version)
         {
             using (var copia = ConexionSQLite.Conectar(temporal, false))
             {
-                var reloj = Stopwatch.StartNew();
-                origen.BackupDatabase(copia, "main", "main", 128,
-                    (src, sn, dst, dn, pages, remaining, total, retry) =>
-                    {
-                        if (retry && reloj.Elapsed > TimeSpan.FromSeconds(30))
-                            throw new IOException("Tiempo de espera agotado durante el respaldo.");
-                        return true;
-                    }, 50);
+                Transferir(origen,copia);
                 ExigirTexto(copia, "PRAGMA journal_mode=DELETE", "delete");
             }
             using (var lectura = ConexionSQLite.Conectar(temporal, true))
@@ -206,6 +221,7 @@ namespace GastosPersonales.DATA.Database
             using (new FileStream(temporal, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { }
             try
             {
+                Restringir(temporal);
                 preparar(temporal);
                 File.Move(temporal, destino);
             }
@@ -245,13 +261,23 @@ namespace GastosPersonales.DATA.Database
                 Script(referencia, version == 1 ? "schema_v1" : "schema");
                 if (version >= 3) Script(referencia, "migration_002_to_003");
                 if (version >= 4) Script(referencia, "migration_003_to_004");
+                if (version >= 5) Script(referencia, "migration_004_to_005");
                 if (!Catalogo(db).SequenceEqual(Catalogo(referencia), StringComparer.Ordinal))
                     throw new InvalidDataException("Las definiciones del catálogo son incompatibles.");
             }
             ExigirTexto(db, "PRAGMA main.integrity_check", "ok");
             if (Numero(db, "SELECT count(*) FROM pragma_foreign_key_check") != 0)
                 throw new InvalidDataException("La base contiene referencias inválidas.");
-            if (version == 4) VerificarPlan(db);
+            if (version >= 4) VerificarPlan(db);
+            if (version == 5 && Numero(db, @"SELECT EXISTS(
+                SELECT 1 FROM IdentidadFinanciera i LEFT JOIN Movimiento m USING(id_movimiento)
+                LEFT JOIN Transferencia t USING(id_transferencia)
+                LEFT JOIN BajaFinanciera b ON b.entidad=CASE WHEN i.id_movimiento IS NULL THEN 'Transferencia' ELSE 'Movimiento' END
+                    AND b.registro=coalesce(i.id_movimiento,i.id_transferencia)
+                WHERE (coalesce(m.id_movimiento,t.id_transferencia) IS NULL)=(b.id IS NULL))
+                OR EXISTS(SELECT id_movimiento FROM Movimiento EXCEPT SELECT id_movimiento FROM IdentidadFinanciera)
+                OR EXISTS(SELECT id_transferencia FROM Transferencia EXCEPT SELECT id_transferencia FROM IdentidadFinanciera)")!=0)
+                throw new InvalidDataException("Inconsistencia entre identidades, operaciones y bajas.");
         }
 
         // Los CHECK de cada columna no evitan que SQLite promueva una suma a REAL.

@@ -17,7 +17,7 @@ namespace GastosPersonales.TESTS
                 Assert.IsNull(e.Inicializar());
                 using (var db = e.Fabrica.Abrir())
                 {
-                    Assert.AreEqual("4", Valor(db, "PRAGMA user_version"));
+                    Assert.AreEqual("5", Valor(db, "PRAGMA user_version"));
                     Assert.AreEqual("35", Valor(db, "SELECT (SELECT count(*) FROM Categoria)+(SELECT count(*) FROM MetodoPago)+(SELECT count(*) FROM Configuracion)"));
                     Assert.AreEqual("26", Valor(db, "SELECT count(*) FROM Categoria WHERE descripcion IS NULL AND estado=1"));
                     Assert.AreEqual("5", Valor(db, "SELECT count(*) FROM MetodoPago WHERE nombre IN ('Efectivo','Yape','Plin','Tarjeta de débito','Transferencia bancaria')"));
@@ -55,7 +55,7 @@ namespace GastosPersonales.TESTS
                 Assert.IsNull(e.Inicializar());
                 using (var db = e.Fabrica.Abrir())
                 {
-                    Assert.AreEqual("4", Valor(db, "PRAGMA user_version"));
+                    Assert.AreEqual("5", Valor(db, "PRAGMA user_version"));
                     Assert.AreEqual("heredada", Valor(db, "SELECT valor FROM Configuracion WHERE clave='marca'"));
                     Assert.AreEqual("1", Valor(db, "SELECT count(*) FROM Configuracion"));
                 }
@@ -150,7 +150,7 @@ namespace GastosPersonales.TESTS
                     CollectionAssert.AreEqual(antes, File.ReadAllBytes(e.Fabrica.Ruta));
                     string respaldo = e.Inicializar();
                     Assert.IsTrue(File.Exists(respaldo));
-                    using (var db = e.Fabrica.Abrir()) Assert.AreEqual("4", Valor(db, "PRAGMA user_version"));
+                    using (var db = e.Fabrica.Abrir()) Assert.AreEqual("5", Valor(db, "PRAGMA user_version"));
                     return;
                 }
                 else Assert.ThrowsExactly<InvalidDataException>(() => e.Inicializar());
@@ -288,7 +288,7 @@ namespace GastosPersonales.TESTS
                 }
                 finally { ProcesoSQLite.Terminar(hijo); }
                 Assert.IsNull(e.Inicializar());
-                using (var db = e.Fabrica.Abrir()) Assert.AreEqual("4", Valor(db, "PRAGMA user_version"));
+                using (var db = e.Fabrica.Abrir()) Assert.AreEqual("5", Valor(db, "PRAGMA user_version"));
             }
         }
 

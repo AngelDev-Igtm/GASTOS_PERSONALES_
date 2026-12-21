@@ -103,13 +103,13 @@ flowchart LR
 
 El contexto compone el servicio después de autenticar. Cada llamada exige el titular de la sesión. El editor trabaja sobre una copia del registro e incluye la versión leída. La interfaz envía datos de negocio, nunca SQL. Los formularios se abren de forma modal y al cerrarlos se actualiza Inicio.
 
-PlanRepository se divide en tres archivos parciales para separar el mantenimiento, los pagos y la consulta. La unidad interna conserva conexión, transacción y titular durante toda la petición. El cobro llama a la misma escritura de movimientos del día 3 y la rectificación reutiliza la reconstrucción histórica. Las excepciones interrumpen la operación y la eliminación de la transacción sin confirmar provoca la reversión.
+En el día 4 PlanRepository se dividía en tres archivos parciales para separar el mantenimiento, los pagos y la consulta. La unidad interna conserva conexión, transacción y titular durante toda la petición. El cobro llama a la misma escritura de movimientos del día 3 y la rectificación reutiliza la reconstrucción histórica. Las excepciones interrumpen la operación y la eliminación de la transacción sin confirmar provoca la reversión.
 
 ConsultasPlan obtiene una instantánea de lectura por consulta. Lee saldos, catálogos y operaciones por separado, agrupa consumo por categoría y período y agrega únicamente los costos financieros de los pagos de préstamos. InformeFinanciero aplica filtros y totales en memoria. Este diseño favorece la coherencia en un archivo personal. Es necesario medir tiempos y memoria con historiales extensos antes de decidir sobre paginación o agregaciones adicionales en SQLite.
 
 ### Revisión de calidad del día 4
 
-**Concurrencia.** El constructor de Pago recibe una suscripción o un préstamo de la consulta. Conserva identidad, nombre y versión. El préstamo incluye una revisión derivada de la suma de `1 + version` de todos sus abonos, incluso los anulados. Un alta añade una unidad. Cada rectificación o anulación la incrementa. Esta propiedad depende del bloqueo del borrado físico y del incremento obligatorio de versión. El valor se contrasta dentro de la transacción de escritura. La lectura obsoleta se rechaza y el titular decide si inicia un nuevo abono después de actualizar.
+**Concurrencia en V4.** El constructor de Pago recibe una suscripción o un préstamo de la consulta. Conserva identidad, nombre y versión. El préstamo incluye una revisión derivada de la suma de `1 + version` de todos sus abonos, incluso los anulados. Un alta añade una unidad. Cada rectificación o anulación la incrementa. Esta propiedad depende del bloqueo del borrado físico y del incremento obligatorio de versión. El valor se contrasta dentro de la transacción de escritura. La lectura obsoleta se rechaza y el titular decide si inicia un nuevo abono después de actualizar.
 
 **Conflictos de escritura.** En PagosPlan, no encontrar la suscripción y encontrar otra versión generan mensajes distintos. En un abono, ExigirPagosVigentes distingue el cambio de la revisión de pagos del cambio en el contrato. La sesión debe volver a leer los datos antes de enviar otra operación. Las pruebas de dos escritores solo aceptan el conflicto previsto para el caso. Un bloqueo de SQLite o un fallo de almacenamiento debe hacer fallar el ensayo.
 
@@ -119,4 +119,41 @@ ConsultasPlan obtiene una instantánea de lectura por consulta. Lee saldos, cat�
 
 **Experiencia de uso.** Un cambio de filtro retira los resultados anteriores. Las confirmaciones identifican la operación y muestran los importes pertinentes. Si la escritura termina y la recarga falla, FrmPlan informa del guardado y retira los datos obsoletos. El estado de filtros y los fallos de lectura no deshacen un cambio confirmado.
 
-**Costo de las consultas.** CalcularFlujo recorre las partidas filtradas una vez para sumar ingresos y gastos. El ordenamiento se reserva para las listas de detalle. Los pagos se asocian a los contratos ya materializados y se agrupan las revisiones por préstamo. Se sigue leyendo el historial completo en el hilo de la interfaz. La [medición con 10.000 movimientos](07-Pruebas.md#rendimiento-con-10000-movimientos) separa la materialización y el cálculo del tiempo de actualizar Reportes hasta el repintado solicitado. Quedan por medir el consumo de memoria, la respuesta al desplazamiento y el tiempo percibido en el equipo de destino.
+**Costo de las consultas.** CalcularFlujo recorre las partidas filtradas una vez para sumar ingresos y gastos. El ordenamiento se reserva para las listas de detalle. Los pagos se asocian a los contratos ya materializados y se agrupan las revisiones por préstamo. Se sigue leyendo el historial completo en el hilo de la interfaz. La [medición con 10.000 movimientos](07-Pruebas.md#rendimiento-con-10000-movimientos) separa la materialización y el cálculo del tiempo de actualizar Reportes hasta el repintado solicitado. En el día 5 se midieron memoria y desplazamiento en el entorno de ensayo. Falta el equipo de destino.
+
+## Ejecución de la candidata del día 5
+
+```mermaid
+sequenceDiagram
+    actor T as Titular
+    participant F as Editor WinForms
+    participant C as Servicio CORE
+    participant D as Repositorio DATA
+    participant S as SQLite V5
+    T->>F: Guardar, anular o eliminar
+    F->>C: Validar sesión y solicitud
+    C->>D: Ensayar operación
+    D->>S: Transacción con validaciones y auditoría
+    S-->>D: Resultado
+    D->>S: ROLLBACK
+    alt Operación válida
+        F->>T: Mostrar consecuencias
+        T->>F: Confirmar
+        F->>C: Reenviar operación
+        C->>D: Releer versiones y saldos
+        D->>S: Confirmar solo si sigue siendo válida
+        S-->>F: Recargar lista
+    else Rechazo
+        F-->>T: Explicar la corrección
+    end
+```
+
+El editor de operaciones y el de planificación llaman a `PrevalidacionFinanciera.Comprobar`. El indicador es local al hilo y se restablece en un bloque finally. El ensayo ejecuta la misma operación síncrona y finaliza la transacción con reversión. No se conserva ningún bloqueo durante la confirmación. El alcance del mecanismo se limita a estos repositorios y no debe extenderse a acciones asíncronas, escritura de archivos o cambios de credenciales. El doble recorrido tiene un costo que se debe medir con historiales largos.
+
+`PlanRepository` comparte la unidad transaccional entre el plan, sus pagos y las bajas. `BajasFinancieras.cs` conserva la imagen generada por V5. La consulta de revisiones suma los pasos de abonos existentes y los ya eliminados. Se vuelve a recorrer la secuencia de todas las cuentas afectadas para descartar descubiertos intermedios y conciliar el resultado con la vista.
+
+El contexto crea Configuración solo con sesión. CORE verifica la clave vigente y solicita un cambio condicionado mediante `IActualizacionCredenciales`. DATA compara hash, salt e iteraciones anteriores en el UPDATE. Un cambio concurrente cancela la sustitución. La pantalla limpia las entradas, desactiva botones durante el trabajo y vuelve al acceso al caducar la sesión. Las operaciones largas de Configuración se ejecutan fuera del hilo gráfico.
+
+La recuperación reutiliza el inicializador y su verificador sobre un archivo de trabajo. El proveedor copia páginas con bloqueo exclusivo sobre el destino. El [manual operativo](15-ManualDeInstalacion.md) identifica los límites de confianza y las copias preventivas. Los archivos no están cifrados.
+
+Reportes reutiliza el informe de apertura para poblar los filtros y el primer resultado. Las siguientes consultas vuelven a leer la base. El panel Inicio se renueva al cerrar cada módulo modal. La carga completa y el repintado siguen siendo síncronos. Véanse [mediciones y límites](14-PruebasFinales.md).

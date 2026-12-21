@@ -95,7 +95,11 @@ namespace GASTOS_PERSONALES.Forms
                     tarjeta.Text="Sin datos";
                 seccion.Text="No se pudo actualizar. Pulsa Inicio para reintentar.";
             }
-            finally { panelInicio.ResumeLayout(); }
+            finally
+            {
+                panelInicio.ResumeLayout();
+                indicadores.Refresh();
+            }
         }
 
         private TabPage Pagina(string titulo)

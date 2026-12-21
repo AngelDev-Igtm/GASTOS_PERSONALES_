@@ -80,6 +80,30 @@ namespace GastosPersonales.CORE.Services
             return true;
         }
 
+        private Usuario Verificado(string actual)
+        {
+            var sesion = SesionActual ?? throw new InvalidOperationException("Inicia sesión para continuar.");
+            var usuario = _repositorio.BuscarPorNombre(sesion.NombreUsuario);
+            if (usuario == null || !usuario.estado || string.IsNullOrEmpty(actual) || actual.Length > 128 ||
+                !_passwordHasher.Verificar(actual, usuario.password_hash, usuario.password_salt, usuario.iteraciones))
+                throw new InvalidOperationException("No se pudo verificar la contraseña actual.");
+            if (SesionActual != sesion) throw new InvalidOperationException("La sesión cambió.");
+            return usuario;
+        }
+
+        public void CambiarPassword(string actual, string nueva, string confirmacion)
+        {
+            var usuario = Verificado(actual);
+            UsuarioValidator.ValidarPassword(nueva);
+            UsuarioValidator.ValidarConfirmacion(nueva, confirmacion);
+            if (nueva == actual) throw new ArgumentException("Elige una contraseña diferente de la actual.");
+            if (!(_repositorio is IActualizacionCredenciales cambios))
+                throw new InvalidOperationException("El almacenamiento no admite cambiar la contraseña.");
+            _passwordHasher.CrearHash(nueva, out string hash, out string salt, out int iteraciones);
+            cambios.Cambiar(usuario, new Usuario(usuario.nombre_usuario, hash, salt, iteraciones));
+            CerrarSesion();
+        }
+
         public void CerrarSesion()
         {
             SesionActual = null;

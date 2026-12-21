@@ -1,6 +1,6 @@
 ﻿# Base de datos
 
-La versión de trabajo es **V4**. Se conservan V2 y la ampliación V3 para interpretar la cadena de migraciones. Véase [Ampliación V4](#ampliación-v4).
+La versión de trabajo es [V5](#ampliación-v5). Se conservan V2 y la ampliación V3 para interpretar la cadena de migraciones. Véase [Ampliación V4](#ampliación-v4).
 
 ## Base histórica V2
 
@@ -56,7 +56,7 @@ Los importes se guardan en céntimos enteros para sumar y comparar sin redondeos
 
 ## Instalación, migración y respaldo
 
-- La base V2 histórica se genera con schema.sql y seed.sql. El inicializador vigente aplica también las extensiones V3 y V4 antes de publicar. Ejecutar verify.sql únicamente sobre V4.
+- La base V2 histórica se genera con schema.sql y seed.sql. El inicializador vigente aplica también las extensiones V3, V4 y V5 antes de publicar. El diagnóstico histórico verify.sql cubre las consultas de V4 y no sustituye la verificación adicional de V5.
 - Base v1: la migración comprueba versión, FK y ausencia de movimientos, y revierte ante una precondición incumplida. Ejecutarla una sola vez, sin envolver el script en otra transacción; el ejecutor debe interrumpirse ante el primer error. No ejecutar schema.sql sobre una base de procedencia desconocida.
 - La referencia de pruebas en versions/schema_v1.sql se reconstruyó en el repositorio. El desarrollador informó de un contraste externo de los 13 objetos históricos.
 - El inicializador usa la API de backup de SQLite antes de migrar una V1 admisible, verifica la copia y comunica los fallos. La recuperación operativa de un respaldo sigue pendiente de ensayo controlado.
@@ -183,3 +183,36 @@ Ante una incidencia, detén las escrituras y conserva tanto el original como los
 La comprobación de integridad física y de FK se complementa con consultas de negocio antes de confirmar el salto y al volver a abrir V4. Se revisan el tipo entero de saldos y de la deuda total, los importes no negativos, la correspondencia entre movimiento, servicio y enlace en ambos sentidos, la ausencia de pagos vigentes de préstamos anulados y la cantidad de revisiones para cada registro actual de planificación. Una anomalía impide aceptar la base. La comprobación no repara datos ni verifica la autenticidad criptográfica del historial.
 
 Una prueba genera una V3 temporal donde cada componente cabe por separado en SQLite INTEGER pero la suma pasa a REAL. Se comprueba que el inicializador conserva la versión 3 y sus importes. Otra prueba reproduce el caso en V4 y exige el rechazo tanto al reabrir como al consultar. La definición de la migración se mantiene intacta en esta revisión.
+
+## Ampliación V5
+
+La [migración V4 a V5](../database/migration_004_to_005.sql) resuelve una incompatibilidad. V4 vinculaba la auditoría de movimientos y transferencias a la propia fila operativa y prohibía retirar esa fila. Eliminar solo el bloqueo habría roto las referencias o el historial. V5 conserva el historial mediante dos tablas nuevas y exige que toda baja financiera pase por el registro independiente.
+
+| Elemento | V4 | V5 |
+|---|---:|---:|
+| Tablas STRICT de aplicación | 17 | 19 |
+| Índices explícitos | 12 | 12 |
+| Triggers | 65 | 82 |
+| Vistas | 5 | 7 |
+| Filas de referencia iniciales | 35 | 35 |
+
+```mermaid
+erDiagram
+    Usuario ||--o{ BajaFinanciera : solicita
+    IdentidadFinanciera ||--o{ AuditoriaFinanciera : identifica
+    IdentidadFinanciera ||--o| Movimiento : reserva
+    IdentidadFinanciera ||--o| Transferencia : reserva
+    Usuario ||--o{ AuditoriaFinanciera : revisa
+    Suscripcion ||--o{ RegistroServicio : conserva
+    Movimiento ||--o| RegistroServicio : financia
+    Prestamo ||--o{ PagoPrestamo : recibe
+```
+
+La reserva entre identidad y operación es lógica y se controla con triggers. Cada identidad admite exactamente uno de los dos identificadores. La FK de cada revisión apunta a su columna única en IdentidadFinanciera. El resto de FK históricas del catálogo permanece. La pareja entidad y registro de BajaFinanciera identifica una imagen histórica y no depende de una fila operativa que desaparecerá.
+
+1. El inicializador valida la versión de origen, el catálogo, la integridad y las referencias. Crea y verifica un respaldo por salto de una base existente. Las instalaciones nuevas parten del esquema V2 y la semilla y avanzan hasta V5 antes de publicarse. V1 exige ausencia de movimientos.
+2. El script exige V4 y claves foráneas activas dentro de una transacción inmediata. Copia los identificadores y reconstruye las referencias de AuditoriaFinanciera. La vista de dependencias se mantiene durante el renombrado para que siga resolviendo el trigger de apertura.
+3. Antes del COMMIT se comparan saldos, deuda y pagos con los del origen. Se verifican el DDL de referencia, integridad, FK, importes y correspondencia de identidades. Un fallo inducido en V5 revierte el salto a V4. En una cadena de varios saltos la reversión afecta al último salto, con las copias anteriores disponibles.
+4. La eliminación compara versión e imagen, conserva la baja y retira la operación bajo el mismo bloqueo. La capa DATA verifica el saldo histórico antes de confirmar. Una escritura SQL externa puede omitir controles de negocio de C#. No se admite editar el archivo manualmente.
+
+Los registros financieros eliminados dejan de intervenir en saldos e informes. Los datos archivados siguen ocupando espacio y pueden contener información sensible. No se ofrece borrado seguro del dispositivo. La vuelta a un motor antiguo requiere trabajar con una copia anterior y el software compatible. Restaurar con la candidata vuelve a elevar el esquema admitido a V5.

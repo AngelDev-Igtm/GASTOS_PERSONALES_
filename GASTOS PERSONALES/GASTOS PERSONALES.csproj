@@ -58,10 +58,21 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Forms\EstiloPlan.cs" />
-    <Compile Include="Forms\FrmPlan.cs" />
-    <Compile Include="Forms\EditorPlan.cs" />
-    <Compile Include="Forms\FrmReportes.cs" />
-    <Compile Include="Forms\Dashboard.cs" />
+    <Compile Include="Forms\FrmConfiguracion.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\FrmPlan.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\EditorPlan.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\FrmReportes.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\Dashboard.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Forms\FrmRegistro.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -69,13 +80,27 @@
       <DependentUpon>FrmRegistro.cs</DependentUpon>
     </Compile>
     <Compile Include="ContextoAplicacion.cs" />
-    <Compile Include="Forms\FrmLogin.cs"><SubType>Form</SubType></Compile>
-    <Compile Include="Forms\FrmLogin.Designer.cs"><DependentUpon>FrmLogin.cs</DependentUpon></Compile>
-    <EmbeddedResource Include="Forms\FrmLogin.resx"><DependentUpon>FrmLogin.cs</DependentUpon></EmbeddedResource>
-    <Compile Include="Forms\FrmPrincipal.cs"><SubType>Form</SubType></Compile>
-    <Compile Include="Forms\FrmPrincipal.Designer.cs"><DependentUpon>FrmPrincipal.cs</DependentUpon></Compile>
-    <EmbeddedResource Include="Forms\FrmPrincipal.resx"><DependentUpon>FrmPrincipal.cs</DependentUpon></EmbeddedResource>
-    <Compile Include="Forms\FrmFinanzas.cs"><SubType>Form</SubType></Compile>
+    <Compile Include="Forms\FrmLogin.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\FrmLogin.Designer.cs">
+      <DependentUpon>FrmLogin.cs</DependentUpon>
+    </Compile>
+    <EmbeddedResource Include="Forms\FrmLogin.resx">
+      <DependentUpon>FrmLogin.cs</DependentUpon>
+    </EmbeddedResource>
+    <Compile Include="Forms\FrmPrincipal.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\FrmPrincipal.Designer.cs">
+      <DependentUpon>FrmPrincipal.cs</DependentUpon>
+    </Compile>
+    <EmbeddedResource Include="Forms\FrmPrincipal.resx">
+      <DependentUpon>FrmPrincipal.cs</DependentUpon>
+    </EmbeddedResource>
+    <Compile Include="Forms\FrmFinanzas.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <EmbeddedResource Include="Forms\FrmRegistro.resx">

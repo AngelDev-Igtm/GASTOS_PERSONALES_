@@ -73,13 +73,12 @@ namespace GastosPersonales.DATA.Repositories
                     throw new InvalidOperationException("Selecciona una categoría activa de gasto.");
             }
             internal long Nuevo(string tabla, string clave) => checked(Numero("SELECT max(coalesce((SELECT max("+
-                clave+") FROM "+tabla+"),0),coalesce((SELECT max(registro) FROM RevisionPlan WHERE entidad=@p0),0))",tabla)+1);
+                clave+") FROM "+tabla+"),0),coalesce((SELECT max(registro) FROM RevisionPlan WHERE entidad=@p0),0),"+
+                "coalesce((SELECT max(registro) FROM BajaFinanciera WHERE entidad=@p0),0))",tabla)+1);
             internal void ExigirPagosVigentes(long contrato, long revision)
             {
-                // Cada alta suma uno y cada rectificación o anulación aumenta la versión.
-                // Los pagos no admiten borrado físico. Se compara bajo bloqueo de escritura.
-                if (Numero(@"SELECT coalesce(sum(1+version),0) FROM PagoPrestamo
-                    WHERE id_prestamo=@p0",contrato)!=revision)
+                if (Numero(@"SELECT coalesce((SELECT revision FROM VW_RevisionAbonos
+                    WHERE id_prestamo=@p0),0)",contrato)!=revision)
                     throw new InvalidOperationException("Los pagos han cambiado. Actualiza la deuda antes de continuar.");
             }
             internal void Saldo(long cuenta) => RectificacionFinanciera.Reconstruir(Db,Tx,Usuario,cuenta);
@@ -100,7 +99,8 @@ namespace GastosPersonales.DATA.Repositories
                 using (var tx=db.BeginTransaction(lectura ? IsolationLevel.ReadCommitted : IsolationLevel.Serializable))
                 {
                     var valor=tarea(new Unidad(db,tx,usuario));
-                    tx.Commit();
+                    if (lectura) tx.Commit();
+                    else PrevalidacionFinanciera.Finalizar(tx);
                     return valor;
                 }
             }
@@ -175,10 +175,10 @@ namespace GastosPersonales.DATA.Repositories
             long id=p.Id;
             if (id==0)
             {
-                u.Escribir(@"INSERT INTO Prestamo(id_usuario,id_cuenta,entidad,capital_centimos,interes_total_centimos,
+                u.Escribir(@"INSERT INTO Prestamo(id_prestamo,id_usuario,id_cuenta,entidad,capital_centimos,interes_total_centimos,
                     otros_costos_centimos,fecha_desembolso,fecha_vencimiento,numero_cuotas)
-                    VALUES(@u,@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7)",p.IdCuenta,p.Entidad.Trim(),ACentimos(p.Capital),
-                    ACentimos(p.Interes),ACentimos(p.Costos),Dia(p.Fecha),Dia(p.Vencimiento),p.Cuotas);
+                    VALUES(@p8,@u,@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7)",p.IdCuenta,p.Entidad.Trim(),ACentimos(p.Capital),
+                    ACentimos(p.Interes),ACentimos(p.Costos),Dia(p.Fecha),Dia(p.Vencimiento),p.Cuotas,u.Nuevo("Prestamo","id_prestamo"));
                 id=u.Numero("SELECT last_insert_rowid()");
             }
             else
@@ -217,6 +217,8 @@ namespace GastosPersonales.DATA.Repositories
             }
             else if (valor is Suscripcion)
             {
+                if (u.Numero("SELECT count(*) FROM RegistroServicio WHERE id_suscripcion=@p0",valor.Id)!=0)
+                    throw new InvalidOperationException("Elimina antes los pagos desde el más reciente o cancela el servicio para conservarlos.");
                 u.Escribir(@"INSERT INTO RevisionPlan(id_usuario,entidad,registro,version,accion,motivo,anterior)
                     SELECT @u,'Suscripcion',id_suscripcion,version+1,'ELIMINAR',@p2,json_object('id_suscripcion',id_suscripcion,
                         'id_usuario',id_usuario,
@@ -253,11 +255,11 @@ namespace GastosPersonales.DATA.Repositories
         {
             var lineas=new List<string>();
             string tabla=valor is Pago p ? (p.Servicio ? "RegistroServicio" : "PagoPrestamo") : valor.GetType().Name;
-            u.Filas(@"SELECT fecha_utc,accion,motivo,anterior,posterior FROM RevisionPlan
+            u.Filas(@"SELECT fecha_utc,accion,motivo,"+RectificacionFinanciera.Antes+","+RectificacionFinanciera.Despues+@" FROM RevisionPlan
                 WHERE id_usuario=@u AND entidad=@p0 AND registro=@p1 ORDER BY version",
                 r=>lineas.Add($"{r[0]} UTC · {r[1]} · {r[2]}\r\n{r[3]} → {r[4]}"),tabla,valor.Id);
             if (tabla=="RegistroServicio")
-                u.Filas(@"SELECT a.fecha_utc,a.motivo,a.anterior,a.posterior FROM AuditoriaFinanciera a JOIN RegistroServicio s
+                u.Filas(@"SELECT a.fecha_utc,a.motivo,"+RectificacionFinanciera.Antes+","+RectificacionFinanciera.Despues+@" FROM AuditoriaFinanciera a JOIN RegistroServicio s
                     ON s.id_movimiento=a.id_movimiento WHERE a.id_usuario=@u AND s.id_pago_suscripcion=@p0 ORDER BY a.version",
                     r=>lineas.Add($"{r[0]} UTC · {r[1]}\r\n{r[2]} → {r[3]}"),valor.Id);
             return string.Join("\r\n\r\n",lineas);

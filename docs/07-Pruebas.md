@@ -1,6 +1,6 @@
 ﻿# Pruebas de FINANCE
 
-Los resultados se conservan por etapa. Para la versión vigente consulta [Día 4](#día-4-y-sqlite-v4) y el [informe de cierre](12-CierreDia4.md).
+Los resultados se conservan por etapa. La [matriz del día 5](14-PruebasFinales.md) documenta la candidata, sus ensayos parciales, el fallo de migración, la conservación de las pruebas históricas y las mediciones de rendimiento. Los resultados siguientes corresponden a sus etapas respectivas.
 
 ## Días 1 y 2
 

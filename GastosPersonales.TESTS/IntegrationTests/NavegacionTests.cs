@@ -67,7 +67,14 @@ namespace GastosPersonales.TESTS
                 EjecutarFlujo(entorno, false, true, true);
         }
 
-        private void EjecutarFlujo(EntornoSQLite entorno, bool reapertura, bool probarModulos = false, bool dia4 = false)
+        [STATestMethod]
+        public void Error06ConfiguracionDesdeMenuAutenticado()
+        {
+            using (var entorno = new EntornoSQLite())
+                EjecutarFlujo(entorno, false, probarModulos: true, configuracion: true);
+        }
+
+        private void EjecutarFlujo(EntornoSQLite entorno, bool reapertura, bool probarModulos = false, bool dia4 = false, bool configuracion = false)
         {
             var tipo = Presentacion().GetType("GASTOS_PERSONALES.ContextoAplicacion", true);
             using (var contexto = (ApplicationContext)Activator.CreateInstance(tipo, entorno.Fabrica))
@@ -80,6 +87,7 @@ namespace GastosPersonales.TESTS
                 int indice = 0;
                 string[] opciones = { "Cuentas", "Categorias", "Metodos", "Movimientos", "Transferencias" };
                 if (dia4) opciones = new[] { "Presupuestos", "Suscripciones", "Prestamos", "Reportes" };
+                if (configuracion) opciones = new[] { "Configuracion" };
                 reloj.Tick += (s, e) =>
                 {
                     try
@@ -124,11 +132,24 @@ namespace GastosPersonales.TESTS
                         }
                         else if (paso == 7)
                         {
-                            var modal = Application.OpenForms.Cast<Form>().SingleOrDefault(x => dia4
+                            var modal = Application.OpenForms.Cast<Form>().SingleOrDefault(x => configuracion
+                                ? x.GetType().Name == "FrmConfiguracion" : dia4
                                 ? x.GetType().Name == "FrmPlan" || x.GetType().Name == "FrmReportes"
                                 : x.GetType().Name == "FrmFinanzas");
                             if (modal == null || !modal.Visible) return;
-                            try { Assert.IsNotNull(ControlDe<DataGridView>(modal, "historial").DataSource); }
+                            try
+                            {
+                                if (configuracion)
+                                {
+                                    Assert.IsTrue(modal.Modal);
+                                    Assert.AreSame(form, modal.Owner);
+                                    Assert.IsTrue(ControlDe<TextBox>(modal, "actual").UseSystemPasswordChar);
+                                    foreach (var texto in new[] { "Cambiar contraseña", "Crear respaldo", "Restaurar respaldo", "Cerrar" })
+                                        Assert.IsTrue(Accion(modal, texto).Visible);
+                                    TestContext.WriteLine("FrmPrincipal > opcionConfiguracion > FrmConfiguracion visible y modal. Cuatro acciones visibles.");
+                                }
+                                else Assert.IsNotNull(ControlDe<DataGridView>(modal, "historial").DataSource);
+                            }
                             finally { modal.Close(); }
                             indice++;
                             paso = 2;

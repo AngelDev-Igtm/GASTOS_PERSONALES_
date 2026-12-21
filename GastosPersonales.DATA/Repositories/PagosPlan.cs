@@ -41,10 +41,10 @@ namespace GastosPersonales.DATA.Repositories
                     throw new InvalidOperationException("Selecciona un método activo.");
                 long capital=ACentimos(p.Importe), interes=ACentimos(p.Interes), costos=ACentimos(p.Costos);
                 if (p.Id==0)
-                    u.Escribir(@"INSERT INTO PagoPrestamo(id_prestamo,id_cuenta,id_metodo,fecha_pago,
+                    u.Escribir(@"INSERT INTO PagoPrestamo(id_pago_prestamo,id_prestamo,id_cuenta,id_metodo,fecha_pago,
                         capital_pagado_centimos,interes_pagado_centimos,otros_costos_centimos,observacion)
-                        VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7)",p.Contrato,p.IdCuenta,p.IdMetodo,
-                        Dia(p.Fecha),capital,interes,costos,p.Observacion);
+                        VALUES(@p8,@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7)",p.Contrato,p.IdCuenta,p.IdMetodo,
+                        Dia(p.Fecha),capital,interes,costos,p.Observacion,u.Nuevo("PagoPrestamo","id_pago_prestamo"));
                 else
                     u.Escribir(@"UPDATE PagoPrestamo SET id_cuenta=@p0,id_metodo=@p1,fecha_pago=@p2,
                         capital_pagado_centimos=@p3,interes_pagado_centimos=@p4,otros_costos_centimos=@p5,
@@ -98,8 +98,9 @@ namespace GastosPersonales.DATA.Repositories
                 DateTime siguiente=Suscripcion.Siguiente(vence.Value,frecuencia,(ancla ?? vence.Value).Day);
                 movimiento=MovimientoRepository.Registrar(u.Db,u.Tx,gasto);
                 u.Saldo(p.IdCuenta);
-                u.Escribir(@"INSERT INTO RegistroServicio(id_suscripcion,id_movimiento,periodo,vencimiento,siguiente)
-                    VALUES(@p0,@p1,@p2,@p3,@p4)",p.Contrato,movimiento,p.Periodo,Dia(vence),Dia(siguiente));
+                u.Escribir(@"INSERT INTO RegistroServicio(id_pago_suscripcion,id_suscripcion,id_movimiento,periodo,vencimiento,siguiente)
+                    VALUES(@p5,@p0,@p1,@p2,@p3,@p4)",p.Contrato,movimiento,p.Periodo,Dia(vence),Dia(siguiente),
+                    u.Nuevo("RegistroServicio","id_pago_suscripcion"));
                 id=u.Numero("SELECT last_insert_rowid()");
                 vence=siguiente;
             }
@@ -130,7 +131,7 @@ namespace GastosPersonales.DATA.Repositories
                 }
                 else if (p.Periodo!=periodo)
                     throw new InvalidOperationException("Para cambiar el período anula el pago y revisa el vencimiento.");
-                // El registro permanente nunca se elimina. Solo se retira el enlace activo
+                // Al rectificar o anular solo se retira el enlace activo
                 // durante la revisión en la misma transacción que el movimiento protegido.
                 u.Escribir("DELETE FROM PagoSuscripcion WHERE id_pago_suscripcion=@p0 AND id_movimiento=@p1",id,movimiento);
                 RectificacionFinanciera.Aplicar(u.Db,u.Tx,u.Usuario,movimiento,vm,p.Motivo,true,anular?null:gasto,null);

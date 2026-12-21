@@ -1,6 +1,6 @@
-﻿# Diccionario de datos · esquemas 2, 3 y 4
+﻿# Diccionario de datos · esquemas 2 a 5
 
-El modelo vigente conserva los campos de V2 y añade [las definiciones V3](#extensión-v3) y [las de V4](#extensión-v4).
+El modelo vigente conserva los campos de V2 y añade [las definiciones V3](#extensión-v3), [las de V4](#extensión-v4) y [las de V5](#extensión-v5).
 
 Fuente: [schema.sql](../database/schema.sql). Las columnas monetarias representan céntimos de PEN. «Sin definir» indica que no hay cláusula DEFAULT. Una INTEGER PRIMARY KEY obtiene su identificador de SQLite si se omite al insertar. Todas las tablas son STRICT. La columna «Admite NULL» expresa la nulabilidad del valor almacenado. Los ejemplos son sintéticos e ilustran campos individuales. El hash, el salt y las iteraciones de ejemplo sirven únicamente para describir el esquema.
 
@@ -341,3 +341,37 @@ Fuente de esta ampliación [migration_003_to_004.sql](../database/migration_003_
 - Version4 y Auditar4 controlan y registran las revisiones de Presupuesto, Suscripcion, Prestamo, PagoPrestamo y RegistroServicio. Retirar4 exige evidencia en los dos primeros y Conservar4 bloquea los borrados de los otros tres.
 - TR_RevisionPlan_Update y TR_RevisionPlan_Delete protegen la evidencia. TR_EnlaceServicio valida la correspondencia del pago y TR_EnlaceServicio_Update impide alterar su identidad directamente. Son 19 triggers adicionales. Los dos controles de componentes de PagoPrestamo se reconstruyen para contar pagos vigentes y rechazar contratos anulados.
 - VW_SaldoCuenta, VW_DeudaPendiente y VW_FlujoIngresosGastos consideran los nuevos estados. VW_Dependencia incluye cuenta y método anteriores. VW_PagosSuscripcion mantiene la interfaz de pagos vigentes. Para consultar anulaciones se lee RegistroServicio con Movimiento.
+
+## Extensión V5
+
+Los ejemplos son sintéticos. Campos sin valor por defecto requieren un dato explícito excepto las claves INTEGER PRIMARY KEY, que SQLite puede generar. Ambas tablas son STRICT.
+
+| Tabla y columna | Tipo | Obligatoria | Predeterminado | Clave, dominio y finalidad | Ejemplo |
+|---|---|---|---|---|---|
+| IdentidadFinanciera.id | INTEGER | Sí | Generado | PK de la reserva | 1 |
+| IdentidadFinanciera.id_movimiento | INTEGER | Condicional | NULL | UNIQUE, destino de FK de auditoría, exclusivo con transferencia | 41 |
+| IdentidadFinanciera.id_transferencia | INTEGER | Condicional | NULL | UNIQUE, destino de FK de auditoría, exclusivo con movimiento | NULL |
+| BajaFinanciera.id | INTEGER | Sí | Generado | PK del evento | 7 |
+| BajaFinanciera.id_usuario | INTEGER | Sí | Sin definir | FK Usuario.id_usuario, titular local | 1 |
+| BajaFinanciera.entidad | TEXT | Sí | Sin definir | Origen admitido por VW_OrigenBaja, único con registro | Movimiento |
+| BajaFinanciera.registro | INTEGER | Sí | Sin definir | Identificador operativo retirado | 41 |
+| BajaFinanciera.version | INTEGER | Sí | Sin definir | Última versión, mayor o igual a cero | 1 |
+| BajaFinanciera.motivo | TEXT | Sí | Sin definir | Longitud recortada de 1 a 250 | Duplicado |
+| BajaFinanciera.fecha_utc | TEXT | Sí | CURRENT_TIMESTAMP | Hora UTC de eliminación | 2026-12-19 10:45:00 |
+| BajaFinanciera.anterior | TEXT | Sí | Sin definir | JSON válido e idéntico a la proyección de la operación | Imagen de un gasto de 10000 céntimos |
+
+AuditoriaFinanciera conserva columnas y revisiones. Sus FK id_movimiento e id_transferencia pasan a las columnas homónimas de IdentidadFinanciera. La combinación UNIQUE de BajaFinanciera y las claves únicas de identidad generan índices internos. No cambia el inventario de índices explícitos.
+
+| Objeto | Función |
+|---|---|
+| VW_OrigenBaja | Proyecta entidad, registro, versión e imagen JSON de Movimiento, Transferencia, Prestamo, PagoPrestamo y RegistroServicio. |
+| VW_RevisionAbonos | Agrupa por préstamo la suma de 1 más versión por abono existente y de 2 más versión por abono eliminado. |
+| TR_Identidad_Mov y TR_Identidad_Tra | Reservan un ID tras cada alta de movimiento o transferencia. |
+| TR_IdentidadFinanciera_UPDATE y TR_IdentidadFinanciera_DELETE | Impiden modificar o retirar reservas. |
+| TR_BajaFinanciera_UPDATE y TR_BajaFinanciera_DELETE | Protegen las bajas registradas. |
+| TR_Baja_Validar | Rechaza una imagen, entidad, registro o versión sin correspondencia. |
+| TR_Entidad_Conservar5 | Sustituye los cinco bloqueos incondicionales por la exigencia de baja coincidente. |
+| TR_Entidad_Baja | Al insertar la baja, retira exactamente la fila y comprueba el número de cambios. |
+| TR_Entidad_NoReutilizar | Rechaza nuevas filas con identificadores retirados. |
+
+En las últimas tres familias, Entidad se sustituye por cada uno de los cinco nombres de VW_OrigenBaja. Los triggers de auditoría de Movimiento y Transferencia, los dos de protección de AuditoriaFinanciera y VW_Dependencia se reconstruyen durante el cambio de FK. Los datos completos y los nombres literales constan en el [DDL](../database/migration_004_to_005.sql).

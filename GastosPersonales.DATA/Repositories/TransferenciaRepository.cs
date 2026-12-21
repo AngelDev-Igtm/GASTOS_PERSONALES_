@@ -25,6 +25,9 @@ namespace GastosPersonales.DATA.Repositories
             RectificacionFinanciera.Aplicar(_conexion, usuario, id, version, motivo, false, null, nuevo);
         }
 
+        public void Eliminar(int usuario, long id, long version, string motivo) =>
+            new PlanRepository(_conexion).EliminarOperacion(usuario, false, id, version, motivo);
+
         public void Anular(int usuario, long id, long version, string motivo) =>
             RectificacionFinanciera.Aplicar(_conexion, usuario, id, version, motivo, false, null, null);
 
@@ -65,7 +68,7 @@ namespace GastosPersonales.DATA.Repositories
 
                 if (monto > saldoOrigen)
                 {
-                    throw new InvalidOperationException("Saldo insuficiente en la cuenta de origen.");
+                    throw PrevalidacionFinanciera.Insuficiente(saldoOrigen,monto);
                 }
 
                 long esperadoOrigen = checked(saldoOrigen - monto);
@@ -85,6 +88,7 @@ namespace GastosPersonales.DATA.Repositories
                     cmd.CommandText = @"
                         INSERT INTO Transferencia
                         (
+                            id_transferencia,
                             id_cuenta_origen,
                             id_cuenta_destino,
                             monto_centimos,
@@ -93,6 +97,7 @@ namespace GastosPersonales.DATA.Repositories
                         )
                         VALUES
                         (
+                            (SELECT coalesce(max(id_transferencia),0)+1 FROM IdentidadFinanciera),
                             @origen,
                             @destino,
                             @monto,
@@ -127,7 +132,7 @@ namespace GastosPersonales.DATA.Repositories
                     throw new InvalidOperationException("Los saldos resultantes de la transferencia " + "no coinciden con los esperados.");
                 }
 
-                transaccion.Commit();
+                PrevalidacionFinanciera.Finalizar(transaccion);
 
                 return idTransferencia;
             }

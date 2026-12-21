@@ -48,6 +48,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Repositories\PlanRepository.cs" />
+    <Compile Include="Repositories\BajasFinancieras.cs" />
     <Compile Include="Repositories\PagosPlan.cs" />
     <Compile Include="Repositories\ConsultasPlan.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
@@ -63,11 +64,15 @@
   <ItemGroup>
     <Compile Include="Database\ConexionSQLite.cs" />
     <Compile Include="Database\InicializadorBaseDatos.cs" />
+    <Compile Include="Database\RespaldoSQLite.cs" />
     <EmbeddedResource Include="..\database\migration_002_to_003.sql">
       <LogicalName>GastosPersonales.Sql.migration_002_to_003.sql</LogicalName>
     </EmbeddedResource>
     <EmbeddedResource Include="..\database\migration_003_to_004.sql">
       <LogicalName>GastosPersonales.Sql.migration_003_to_004.sql</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\database\migration_004_to_005.sql">
+      <LogicalName>GastosPersonales.Sql.migration_004_to_005.sql</LogicalName>
     </EmbeddedResource>
     <EmbeddedResource Include="..\database\schema.sql">
       <LogicalName>GastosPersonales.Sql.schema.sql</LogicalName>

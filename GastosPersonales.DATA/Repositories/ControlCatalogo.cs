@@ -95,7 +95,8 @@ namespace GastosPersonales.DATA.Repositories
                 cmd.Parameters.AddWithValue("@usuario", usuario);
                 cmd.Parameters.AddWithValue("@tabla", tabla);
                 cmd.Parameters.AddWithValue("@id", id);
-                cmd.CommandText = @"SELECT fecha_utc || ' UTC · ' || accion || ' · ' || anterior || ' → ' || posterior
+                cmd.CommandText = @"SELECT fecha_utc || ' UTC · ' || accion || char(13)||char(10)||" + RectificacionFinanciera.Antes +
+                    @" || char(13)||char(10)||'→ '||" + RectificacionFinanciera.Despues + @"
                     FROM CambioCatalogo WHERE entidad=@tabla AND id_usuario=@usuario AND identidad IN
                     (SELECT identidad FROM " + tabla + " WHERE " + Fila + @")
                     UNION ALL SELECT origen || ' #' || referencia FROM VW_Dependencia

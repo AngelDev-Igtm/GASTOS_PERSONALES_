@@ -43,3 +43,13 @@
 ## Lectura financiera de una operación
 
 En un gasto se almacena el importe positivo en céntimos y la categoría de tipo GASTO determina su signo en el saldo. Un presupuesto registra un límite de planificación: el esquema comprueba categoría y período, y la aplicación calcula consumo y excedentes. En un préstamo, un pago de 400 céntimos de capital, 30 de interés y 10 de costos reduce la cuenta en 440 y genera 40 de gasto financiero. El caso FI-09 comprueba esa separación. [Matriz de pruebas](07-Pruebas.md)
+
+## Reglas vigentes desde V5
+
+- RN-031. Antes de confirmar una salida, el editor comprueba la operación completa y revierte el ensayo. Al guardar vuelve a validar datos, referencias y saldos. Se rechaza cualquier saldo histórico negativo. Un gasto igual al saldo es admisible.
+- RN-032. Eliminar retira la fila operativa. Anular conserva la fila y excluye su efecto. Ninguna acción autoriza una devolución adicional si el efecto ya se había revertido.
+- RN-033. Una baja financiera conserva la imagen, identificador, fecha UTC, titular y motivo. La versión debe coincidir. Las identidades eliminadas quedan reservadas. Los movimientos y transferencias conservan sus revisiones previas.
+- RN-034. Un pago de servicio solo se retira desde el contrato. Si está vigente, debe acreditar el vencimiento previo y coincidir con el siguiente esperado. El enlace, el gasto, la revisión y el calendario cambian juntos. Las fechas heredadas ausentes no se inventan.
+- RN-035. Retirar un abono vigente repone el saldo y los componentes pendientes. El contador de revisiones sigue avanzando incluso si desaparece el abono. Antes de borrar el préstamo se deben resolver todos sus pagos y debe poder retirarse el desembolso.
+- RN-036. El cambio de contraseña exige sesión, clave vigente y confirmación. La sustitución está condicionada a las credenciales leídas y cierra la sesión. Restaurar valida las dos credenciales, conserva la vigente y cierra la sesión al terminar.
+- RN-037. Una copia manual exige ubicación local, nombre nuevo y validación. La restauración trabaja sobre una copia privada y requiere respaldo preventivo verificado. El detalle operativo está en el [manual](15-ManualDeInstalacion.md).

@@ -36,13 +36,23 @@ namespace GASTOS_PERSONALES.Forms
                 foreach (var aplicar in leer) aplicar();
                 if (soloMotivo) PlanValidator.Motivo(valor.Motivo);
                 else PlanValidator.Validar(valor);
-                if (MessageBox.Show(this,Resumen(valor)+"\r\n\r\n¿Confirmas la operación?",Text,MessageBoxButtons.YesNo,
+                GastosPersonales.DATA.Repositories.PrevalidacionFinanciera.Comprobar(guardar);
+                string efecto=accion=="Eliminar" ? "Se quitará del listado y se conservará la auditoría." :
+                    accion=="Anular" ? "Se mantendrá el registro anulado." : "";
+                if ((accion=="Anular" || accion=="Eliminar") && valor is Pago pago && !pago.Anulado)
+                    efecto+=pago.Servicio ? " Se devolverá el gasto y retrocederá el vencimiento." :
+                        " Se devolverá el pago a la cuenta y aumentará la deuda pendiente.";
+                if ((accion=="Anular" || accion=="Eliminar") && valor is Prestamo prestamo && !prestamo.Anulado)
+                    efecto+=" Se descontará el desembolso de la cuenta.";
+                if (MessageBox.Show(this,Resumen(valor)+"\r\n"+efecto+"\r\n¿Confirmas la operación?",Text,MessageBoxButtons.YesNo,
                     MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
                 guardar();
                 DialogResult=DialogResult.OK;
             },true);
             botones.Controls.Add(aceptar);
-            botones.Controls.Add(Boton("Volver",Close));
+            var volver=Boton("Volver",Close);
+            botones.Controls.Add(volver);
+            CancelButton=volver;
             Controls.Add(botones);
             AcceptButton=aceptar;
         }

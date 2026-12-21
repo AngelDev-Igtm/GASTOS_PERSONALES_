@@ -1,4 +1,5 @@
 ﻿using System;
+using static GastosPersonales.DATA.Repositories.PrevalidacionFinanciera;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
@@ -90,7 +91,13 @@ namespace GASTOS_PERSONALES.Forms
             tabla.MultiSelect = false;
             tabla.AllowUserToAddRows = false;
             tabla.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            tabla.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells;
+            tabla.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.DisplayedCells;
+            tabla.AllowUserToDeleteRows = false;
+            tabla.RowPrePaint += (s,e) =>
+            {
+                if (EsOperacion && tabla.Columns.Contains("Anulada") && tabla.Rows[e.RowIndex].Cells["Anulada"].Value is bool anulada && anulada)
+                    e.InheritedRowStyle.ForeColor = Color.FromArgb(249, 115, 22);
+            };
             mensaje.Dock = DockStyle.Bottom;
             mensaje.Height = 46;
             mensaje.TextAlign = ContentAlignment.MiddleLeft;
@@ -138,7 +145,9 @@ namespace GASTOS_PERSONALES.Forms
             boton.AutoSize = true;
             boton.FlatStyle = FlatStyle.Flat;
             boton.FlatAppearance.BorderSize = 0;
-            boton.BackColor = Color.FromArgb(37,99,235);
+            boton.BackColor = texto=="Eliminar" ? Color.FromArgb(175,42,52) :
+                texto=="Editar" ? Color.FromArgb(13,102,102) : texto=="Cancelar" ? Color.FromArgb(65,78,98) :
+                Color.FromArgb(37,99,235);
             boton.ForeColor = Color.White;
             boton.Name = texto;
             boton.Click += (s,e) =>
@@ -152,7 +161,7 @@ namespace GASTOS_PERSONALES.Forms
 
         private void ConfigurarCampos()
         {
-            if (!EsOperacion) Campo("Nombre", nombre);
+            if (!EsOperacion) Campo("Nombre *", nombre);
             if (EsCuenta || EsCategoria || EsMovimiento)
             {
                 tipo.Items.AddRange(EsCuenta ? new[] { "EFECTIVO", "BANCARIA", "BILLETERA" } : new[] { "INGRESO", "GASTO" });
@@ -169,16 +178,21 @@ namespace GASTOS_PERSONALES.Forms
             }
             if (EsCuenta || EsOperacion)
             {
-                Campo(EsCuenta ? "Saldo inicial (S/)" : "Importe (S/)", monto);
+                Campo(EsCuenta ? "Saldo inicial (S/) *" : "Importe (S/) *", monto);
                 fecha.Format = DateTimePickerFormat.Short;
                 Campo(EsCuenta ? "Apertura" : "Fecha", fecha);
             }
-            Campo("Descripción", detalle);
-            if (EsOperacion) Campo("Motivo para corregir o anular", motivo);
+            Campo(EsMovimiento ? "Descripción *" : "Descripción", detalle);
+            if (EsOperacion) Campo("Motivo al editar, anular o eliminar *", motivo);
             Accion(editor, "Registrar", Guardar, guardar);
             Accion(editor, "Nuevo", Limpiar);
+            Accion(editor, "Cancelar", Limpiar);
             Accion(filtros, "Editar", Editar, editar);
-            if (EsOperacion) Accion(filtros, "Anular", Anular, anular);
+            if (EsOperacion)
+            {
+                Accion(filtros, "Anular", () => Retirar(false), anular);
+                Accion(filtros, "Eliminar", () => Retirar(true), eliminar);
+            }
             else
             {
                 Accion(filtros, "Desactivar", () => Cambiar(false), baja);
@@ -235,8 +249,8 @@ namespace GASTOS_PERSONALES.Forms
             catch (KeyNotFoundException) { mensaje.Text = "El registro ya no existe. Actualiza el listado."; }
             catch (ArgumentException ex) { mensaje.Text = ex.Source == "System.Windows.Forms" ? "Selección o fecha no válida." : ex.Message.Split('\n')[0]; }
             catch (OverflowException) { mensaje.Text = "El importe o saldo supera el límite permitido."; }
-            catch (InvalidOperationException ex) { mensaje.Text = ex.Source == "GastosPersonales.DATA" || ex.Source == "GastosPersonales.CORE" ? ex.Message : "No se pudo realizar la operación."; }
-            catch (System.Data.SQLite.SQLiteException ex) { mensaje.Text = ex.ResultCode == System.Data.SQLite.SQLiteErrorCode.Constraint ? "Verifica los datos y que el nombre sea único." : "No se pudo acceder a SQLite. Actualiza antes de reintentar."; }
+            catch (InvalidOperationException ex) { mensaje.Text = ex.Source == "GastosPersonales.DATA" || ex.Source == "GastosPersonales.CORE" ? ex.Message.Replace("Conflicto de versión.", "El registro cambió. Actualiza el listado.") : "No se pudo realizar la operación."; }
+            catch (System.Data.SQLite.SQLiteException ex) { mensaje.Text = ex.ResultCode == System.Data.SQLite.SQLiteErrorCode.Constraint ? "Verifica los datos y que el nombre sea único." : "No se pudo acceder a los datos. Actualiza antes de reintentar."; }
             catch (Exception) { mensaje.Text = "No se pudo completar la acción. Consulta de nuevo los datos."; }
             finally { ocupado = false; }
         }
@@ -290,11 +304,8 @@ namespace GASTOS_PERSONALES.Forms
             {
                 tabla.DataSource = null;
                 CargarFilas();
-                foreach (string columna in new[] { "Revision", "ConHistorial", "Disponible", "SinSaldo" })
+                foreach (string columna in new[] { "Revision", "Version", "ConHistorial", "Disponible", "SinSaldo" })
                     if (tabla.Columns.Contains(columna)) tabla.Columns[columna].Visible = false;
-                foreach (DataGridViewRow fila in tabla.Rows)
-                    if (EsOperacion && (bool)fila.Cells["Anulada"].Value)
-                        fila.DefaultCellStyle.ForeColor = Color.FromArgb(249, 115, 22);
             }
             finally { vinculando = false; Disponibilidad(); }
         }
@@ -369,9 +380,10 @@ namespace GASTOS_PERSONALES.Forms
             if (EsOperacion)
             {
                 editar.Enabled = anular.Enabled = libre && !(bool)Celda("Anulada") && (bool)Celda("Disponible");
+                eliminar.Enabled = libre && (bool)Celda("Disponible");
                 if (libre && !editar.Enabled && mensaje.Text.Length == 0)
                     mensaje.Text = (bool)Celda("Anulada") ? "Operación anulada. Puedes consultar su historial."
-                        : EsMovimiento && (bool)Celda("Vinculado") ? "Pago vinculado a una suscripción." : "Reactiva las cuentas para corregir.";
+                        : EsMovimiento && (bool)Celda("Vinculado") ? "Gestiona este pago desde Suscripciones." : "Reactiva las cuentas para corregir.";
             }
             else
             {
@@ -380,11 +392,14 @@ namespace GASTOS_PERSONALES.Forms
                 baja.Enabled = editar.Enabled && sinSaldo;
                 alta.Enabled = libre && !(bool)Celda("Estado");
                 eliminar.Enabled = libre && sinSaldo && !(bool)Celda("ConHistorial");
+                if (libre && !eliminar.Enabled && mensaje.Text.Length == 0)
+                    mensaje.Text = !sinSaldo ? "Para eliminar, primero deja el saldo a cero." :
+                        "Tiene operaciones o historial protegido. Revisa los vínculos o desactiva el registro.";
             }
         }
 
-        private string ResumenFila() => string.Join(" · ", tabla.Columns.Cast<DataGridViewColumn>()
-            .Where(c => c.Visible).Select(c => c.HeaderText + " " + Celda(c.Name)));
+        private string ResumenFila() => string.Join("\r\n", tabla.Columns.Cast<DataGridViewColumn>()
+            .Where(c => c.Visible).Select(c => c.HeaderText + "  " + (Celda(c.Name) is bool b ? (b ? "Sí" : "No") : Celda(c.Name))));
 
         private void Ver(bool cambios)
         {
@@ -513,16 +528,28 @@ namespace GASTOS_PERSONALES.Forms
             Confirmar();
         }
 
-        private void Anular()
+        private void Retirar(bool borrar)
         {
             long id = Seleccion;
             long v = (long)Celda("Version");
             string razon = GastosPersonales.CORE.Validators.MovimientoValidator.ValidarCambio(id, v, motivo.Text);
             string efecto = EsTransferencia ? "Se devolverá el importe del destino al origen."
                 : (string)Celda("Tipo") == "GASTO" ? "Se restituirá el gasto." : "Se descontará el ingreso.";
-            if (!Acepta(ResumenFila() + "\r\n" + efecto + "\r\n¿Anular por " + razon + "?")) return;
-            if (EsMovimiento) movimientos.Anular(id, v, razon);
-            else transferencias.Anular(id, v, razon);
+            if ((bool)Celda("Anulada")) efecto = "Ya está anulada. El saldo no cambiará.";
+            Action aplicar = () =>
+            {
+                if (EsMovimiento)
+                {
+                    if (borrar) movimientos.Eliminar(id, v, razon);
+                    else movimientos.Anular(id, v, razon);
+                }
+                else if (borrar) transferencias.Eliminar(id, v, razon);
+                else transferencias.Anular(id, v, razon);
+            };
+            Comprobar(aplicar);
+            string pregunta = borrar ? "¿Eliminar definitivamente y conservar su auditoría?" : "¿Anular y conservar en el listado?";
+            if (!Acepta(ResumenFila() + "\r\n" + efecto + "\r\nMotivo  " + razon + "\r\n" + pregunta)) return;
+            aplicar();
             Confirmar();
         }
 
@@ -545,17 +572,27 @@ namespace GASTOS_PERSONALES.Forms
                 {
                     var m = new Movimiento(titular, Id(origen), Id(categoria), Id(metodo), tipo.Text, valor, fecha.Value, detalle.Text);
                     GastosPersonales.CORE.Validators.MovimientoValidator.Validar(m);
+                    Action aplicar = () =>
+                    {
+                        if (editando == 0) movimientos.Registrar(m);
+                        else movimientos.Rectificar(editando, version, m, razon);
+                    };
+                    Comprobar(aplicar);
                     if (!Acepta(aviso)) return;
-                    if (editando == 0) movimientos.Registrar(m);
-                    else movimientos.Rectificar(editando, version, m, razon);
+                    aplicar();
                 }
                 else
                 {
                     var t = new Transferencia(Id(origen), Id(destino), valor, fecha.Value, detalle.Text);
                     GastosPersonales.CORE.Validators.TransferenciaValidator.Validar(t);
+                    Action aplicar = () =>
+                    {
+                        if (editando == 0) transferencias.Registrar(t);
+                        else transferencias.Rectificar(editando, version, t, razon);
+                    };
+                    Comprobar(aplicar);
                     if (!Acepta(aviso)) return;
-                    if (editando == 0) transferencias.Registrar(t);
-                    else transferencias.Rectificar(editando, version, t, razon);
+                    aplicar();
                 }
             }
             else
@@ -581,8 +618,11 @@ namespace GASTOS_PERSONALES.Forms
             Confirmar();
         }
 
+        internal event Action CambioConfirmado;
+
         private void Confirmar()
         {
+            CambioConfirmado?.Invoke();
             Limpiar();
             try { Recargar(); }
             catch (Exception)

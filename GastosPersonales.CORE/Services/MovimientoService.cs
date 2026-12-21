@@ -35,6 +35,9 @@ namespace GastosPersonales.CORE.Services
             repo.Rectificar(Titular, id, version, nuevo, MovimientoValidator.ValidarCambio(id, version, motivo));
         }
 
+        public void Eliminar(long id, long version, string motivo) =>
+            repo.Eliminar(Titular, id, version, MovimientoValidator.ValidarCambio(id, version, motivo));
+
         public void Anular(long id, long version, string motivo) =>
             repo.Anular(Titular, id, version, MovimientoValidator.ValidarCambio(id, version, motivo));
 
